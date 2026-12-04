@@ -9,7 +9,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js"}}</script>
 </head>
 <body>
-<aside id="ui"><small>ENVIRONMENT R&D / 004</small><h1>ECLIPSE</h1><p>Biome, weather & rendering simulator</p><details open><summary>Environment</summary><label>Biome <select id="biome"><option value="woodland">Woodland</option><option value="mountain">Mountain & waterfall</option><option value="desert">Desert</option><option value="pond">Pond & meadow</option></select></label><label>Weather <select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option></select></label><label>Cold / freezing <input id="cold" type="checkbox"></label><div id="conditions" style="color:#a4b3b4;font-size:11px"></div></details><details open><summary>Atmosphere & rendering</summary>
+<aside id="ui"><small>ENVIRONMENT R&D / 005</small><h1>ECLIPSE</h1><p>Biome, weather & rendering simulator</p><details open><summary>Environment</summary><label>Biome <select id="biome"><option value="woodland">Woodland</option><option value="mountain">Mountain & waterfall</option><option value="desert">Desert</option><option value="pond">Pond & meadow</option></select></label><label>Weather <select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option></select></label><label>Cold / freezing <input id="cold" type="checkbox"></label><div id="conditions" style="color:#a4b3b4;font-size:11px"></div></details><details open><summary>Atmosphere & rendering</summary>
 <label>Sun elevation <input id="sun" type="range" min="8" max="85" value="38"></label>
 <label>Exposure <input id="exp" type="range" min="0.5" max="1.7" step=".05" value="1"></label>
 <label>Grass density <input id="density" type="range" min="0" max="100" value="65"></label>
@@ -17,7 +17,7 @@
 <label>Woodland <input id="woodland" type="checkbox" checked></label>
 <label>Hanging details <input id="hanging" type="checkbox" checked></label>
 <label>Quality <select id="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High / cinematic</option></select></label>
-</details><button id="surface">Surface view</button><button id="orbit">Island overview</button><button id="rt">Ray-traced preview (experimental)</button><div id="rtstatus" style="font-size:11px;color:#b4c8b5" aria-live="polite"></div><button id="export">Export terrain GLB</button><p id="stats">Initializing renderer</p><a href="./index.html">Return to character creator</a><p id="error"></p></aside>
+</details><button id="probe" type="button">Enter water playtest</button><div id="probeInfo" style="font-size:11px;color:#b4c8b5">Click water to create ripples.</div><button id="surface">Surface view</button><button id="orbit">Island overview</button><button id="rt">Ray-traced preview (experimental)</button><div id="rtstatus" style="font-size:11px;color:#b4c8b5" aria-live="polite"></div><button id="export">Export terrain GLB</button><p id="stats">Initializing renderer</p><a href="./index.html">Return to character creator</a><p id="error"></p></aside>
 <div id="status">Drag to orbit · Scroll to zoom · Right drag to pan · H to hide panel</div>
 <script type="module">
 import * as THREE from 'three';
@@ -82,16 +82,19 @@ function radius(t){return 98*(1+.10*Math.sin(3*t+.6)+.065*Math.sin(5*t-1)+.025*M
 function meadowHeight(x,z,r){const broad=5.5*noise(x*.014,z*.014)+2.2*noise(x*.029+8,z*.029-7)+.38*noise(x*.075,z*.075);const hills=11*Math.exp(-((x+34)**2+(z-14)**2)/2800)+7*Math.exp(-((x-30)**2+(z+28)**2)/2200);return 5+broad+hills-4.6*smooth(r,.78,1);}
 const pondX=-12,pondZ=12,pondRX=29,pondRZ=23,pondLevel=7.5;
 function pondRadius(x,z){const a=Math.atan2((z-pondZ)/pondRZ,(x-pondX)/pondRX);return Math.hypot((x-pondX)/pondRX,(z-pondZ)/pondRZ)/(1+.055*Math.sin(a*5)+.035*Math.cos(a*3));}
-const edgeX=radius(0);
+const edgeX=radius(0),streamStart=-31;
 function streamZ(x){return (10*Math.sin((x+27)*.029)+3*Math.sin((x+27)*.068))*(1-smooth(x,edgeX-22,edgeX));}
+function streamWidth(x){return 2.6+.55*Math.sin(x*.095)+.30*Math.sin(x*.23);}
 function mountainBase(x,z,r){const a=Math.atan2(z+24,x+28),d=Math.hypot(x+28,z+24),ridge=1+.13*Math.sin(a*5)+.08*Math.cos(a*9);const peak=69*Math.exp(-Math.pow(d/(36*ridge),1.55));return meadowHeight(x,z,r)+peak+(5*fbm(x*.043,z*.043))*smooth(peak,8,45);}
+function streamLevel(x){const z=streamZ(x);return mountainBase(x,z,rel(x,z))-.65;}
+function streamDepth(x){return .12+1.65*smooth(x,streamStart,streamStart+12)*(1-.32*smooth(x,edgeX-9,edgeX));}
 function height(x,z,r){const base=meadowHeight(x,z,r);
  if(biome==='desert'){const dunes=5*Math.sin(x*.065+z*.022+noise(z*.025,x*.014)*1.5)+2.5*Math.sin(x*.11-z*.045);return 7+dunes*(1-smooth(r,.72,1))+3*noise(x*.02,z*.02)-4*smooth(r,.8,1);}
- if(biome==='pond'){const d=pondRadius(x,z),bowl=pondLevel-3.4*(1-Math.min(1,d*d));return mix(bowl,Math.max(base,pondLevel+.8),smooth(d,1,1.48));}
- if(biome==='mountain'){const m=mountainBase(x,z,r),dist=Math.abs(z-streamZ(x));return m-1.8*(1-smooth(dist,1.8,5.8))*smooth(x,-42,-20);}
+ if(biome==='pond'){const d=pondRadius(x,z),bowl=pondLevel-4.2*(1-Math.min(1,d*d))+.12*noise(x*.15,z*.15)*(1-Math.min(1,d));return mix(bowl,Math.max(base,pondLevel+.8),smooth(d,1,1.48));}
+ if(biome==='mountain'){const m=mountainBase(x,z,r),d=Math.abs(z-streamZ(x))/streamWidth(x),level=streamLevel(x);const bed=level-streamDepth(x)*(1-Math.min(1,d*d))+Math.max(0,d-1)*1.05;return mix(m,bed,(1-smooth(d,1,2.1))*smooth(x,streamStart-5,streamStart));}
  return base;
 }
-function waterAt(x,z){return biome==='pond'&&pondRadius(x,z)<1.07||biome==='mountain'&&x>-27&&Math.abs(z-streamZ(x))<4;}
+function waterAt(x,z){return biome==='pond'&&pondRadius(x,z)<1.07||biome==='mountain'&&x>streamStart-2&&Math.abs(z-streamZ(x))<streamWidth(x)*1.12;}
 function rel(x,z){return Math.hypot(x,z)/radius(Math.atan2(z,x));}
 function terrainHeight(x,z){return height(x,z,rel(x,z));}
 function slopeAt(x,z){return Math.hypot(terrainHeight(x+.65,z)-terrainHeight(x-.65,z),terrainHeight(x,z+.65)-terrainHeight(x,z-.65))/1.3;}
@@ -189,49 +192,70 @@ const rg=new THREE.IcosahedronGeometry(1,1);const rp=rg.attributes.position;for(
 
 
 const waterGroup=new THREE.Group(),iceGroup=new THREE.Group();scene.add(waterGroup,iceGroup);
-const waterMat=new THREE.MeshPhysicalMaterial({color:0x315952,roughness:.12,metalness:0,clearcoat:1,clearcoatRoughness:.12,side:THREE.DoubleSide,transparent:true,opacity:.76,depthWrite:false});
-const fallMat=new THREE.MeshStandardMaterial({color:0xb3c8c6,roughness:.34,metalness:0,side:THREE.DoubleSide,transparent:true,opacity:.87,depthWrite:false});
-const iceMat=new THREE.MeshStandardMaterial({color:0xa8d8e8,roughness:.23,metalness:.12,side:THREE.DoubleSide});
-const flowClock={value:0},flowWet={value:0};
-function flowShader(mat,vertical){
- mat.onBeforeCompile=sh=>{sh.uniforms.flowTime=flowClock;sh.uniforms.flowWet=flowWet;
- sh.vertexShader='varying vec2 flowUV;\n'+sh.vertexShader;sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nflowUV=uv;');
- sh.fragmentShader='varying vec2 flowUV;uniform float flowTime;uniform float flowWet;\nfloat wHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nfloat wNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wHash(i),wHash(i+vec2(1,0)),f.x),mix(wHash(i+vec2(0,1)),wHash(i+vec2(1,1)),f.x),f.y);}\n'+sh.fragmentShader;
+const flowClock={value:0},flowWet={value:0},pondClock={value:0};
+const rippleData=Array.from({length:8},()=>new THREE.Vector4(0,0,-100,0));
+let rippleIndex=0;
+function disturbWater(x,z,strength=1){if(!sampleWater(x,z)||cold())return;rippleData[rippleIndex].set(x,z,flowClock.value,strength);rippleIndex=(rippleIndex+1)%rippleData.length;}
+function sampleWater(x,z){let surface,kind,velocity;
+ if(biome==='pond'&&pondRadius(x,z)<1){surface=pondLevel+.045;kind='pond';velocity=new THREE.Vector2();}
+ else if(biome==='mountain'&&x>=streamStart&&x<=edgeX&&rel(x,z)<=1.015&&Math.abs(z-streamZ(x))<streamWidth(x)){surface=streamLevel(x)+.045;kind='river';velocity=new THREE.Vector2(1.65,.12*(streamZ(x+.5)-streamZ(x-.5)));}
+ else return null;
+ const depth=Math.max(0,surface-terrainHeight(x,z));if(depth<.015)return null;
+ return {kind,surface,depth,floor:surface-depth,frozen:cold(),current:cold()?new THREE.Vector2():velocity};
+}
+// A rendering-independent gameplay API for swimming, buoyancy and future collision integration.
+window.EclipseWater={sample:sampleWater,disturb:disturbWater};
+const iceMat=new THREE.MeshPhysicalMaterial({color:0x9dbbc9,roughness:.25,metalness:.04,clearcoat:.65,clearcoatRoughness:.16,side:THREE.DoubleSide,bumpMap:texture('rock',true),bumpScale:.14});
+const waterMat=new THREE.MeshPhysicalMaterial({color:0x466b65,roughness:.16,metalness:0,clearcoat:.8,clearcoatRoughness:.10,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide});
+const fallMat=new THREE.MeshPhysicalMaterial({color:0xc7dbda,roughness:.28,metalness:0,clearcoat:.4,transparent:true,opacity:.74,depthWrite:false,side:THREE.DoubleSide});
+const liquidMeshes=[];
+const rippleGLSL='uniform vec4 ripples[8];uniform float flowTime;float ripple(vec2 p){float v=0.;for(int i=0;i<8;i++){float a=flowTime-ripples[i].z;float d=length(p-ripples[i].xy);float f=d-a*3.4;v+=sin(f*12.)*exp(-f*f*1.8)*exp(-a*.65)*step(0.,a)*step(a,7.)*ripples[i].w;}return v;}';
+const noiseGLSL='float wHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float wNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wHash(i),wHash(i+vec2(1,0)),f.x),mix(wHash(i+vec2(0,1)),wHash(i+vec2(1,1)),f.x),f.y);}';
+function flowShader(mat,vertical){mat.onBeforeCompile=sh=>{sh.uniforms.flowTime=flowClock;sh.uniforms.flowWet=flowWet;sh.uniforms.ripples={value:rippleData};
+ sh.vertexShader='varying vec2 flowUV;varying vec3 flowWorld;attribute float waterDepth;varying float vDepth;'+rippleGLSL+'\n'+sh.vertexShader;
+ sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nflowUV=uv;vDepth=waterDepth;flowWorld=(modelMatrix*vec4(position,1.)).xyz;'+(vertical?'transformed.x+=.10*sin(uv.y*55.-flowTime*12.+uv.x*9.)*sin(uv.y*3.14);':'transformed.y+=(sin(flowWorld.x*2.1+flowWorld.z*1.6-flowTime*4.)*.032+ripple(flowWorld.xz)*.055)*smoothstep(0.,.25,waterDepth);'));
+ sh.fragmentShader='varying vec2 flowUV;varying vec3 flowWorld;varying float vDepth;uniform float flowWet;'+rippleGLSL+noiseGLSL+'\n'+sh.fragmentShader;
  const code=vertical?
- 'vec2 q=vec2(flowUV.x*42.,flowUV.y*18.-flowTime*3.8);float n=wNoise(q)*.6+wNoise(q*2.8)*.4;float edge=smoothstep(0.,.16,flowUV.x)*(1.-smoothstep(.84,1.,flowUV.x));float mist=1.-smoothstep(.58,1.,flowUV.y);float foam=smoothstep(.46,.85,n);diffuseColor.rgb=mix(vec3(.24,.39,.40),vec3(.88,.94,.93),foam*.9+.10);diffuseColor.a*=edge*mist*(.43+.57*n);':
- 'vec2 q=vec2(flowUV.x*12.,flowUV.y*24.-flowTime*1.4);float n=wNoise(q)*.65+wNoise(q*2.3)*.35;float bank=1.-smoothstep(.0,.13,min(flowUV.x,1.-flowUV.x));float foam=smoothstep(.70,.91,n)*.65+bank*.40;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.88,.83),clamp(foam,0.,.9));diffuseColor.a*=.70+.30*smoothstep(0.,.09,min(flowUV.x,1.-flowUV.x));';
+ 'vec2 q=vec2(flowUV.x*33.,flowUV.y*24.-flowTime*4.5);float n=wNoise(q)*.65+wNoise(q*2.4)*.35;float fade=1.-smoothstep(.50,1.,flowUV.y);float foam=smoothstep(.29,.76,n);diffuseColor.rgb=mix(vec3(.27,.44,.46),vec3(.85,.94,.95),foam);diffuseColor.a*=fade*(.22+.78*n);':
+ 'vec2 p=flowWorld.xz;vec2 q=vec2(p.x*1.2-flowTime*2.5,p.y*2.5);float n=wNoise(q)*.65+wNoise(q*2.4)*.35;float d=max(vDepth,0.);float bank=(1.-smoothstep(.02,.36,d));float foam=bank*smoothstep(.25,.8,n)+smoothstep(.76,.92,n)*.34;float rr=ripple(p);vec3 base=mix(vec3(.24,.36,.27),vec3(.045,.19,.18),smoothstep(.0,1.7,d));vec3 V=normalize(cameraPosition-flowWorld);float fres=.03+.70*pow(1.-abs(V.y),4.);base=mix(base,vec3(.48,.62,.71),fres);diffuseColor.rgb=mix(base,vec3(.87,.94,.89),clamp(foam+abs(rr)*.24,0.,.8));diffuseColor.a*=smoothstep(.005,.25,d)*(.55+.45*smoothstep(.2,1.7,d));';
  sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+code);
- };mat.customProgramCacheKey=()=>vertical?'fall-turbulence-v4':'river-turbulence-v4';
-}
+ };mat.customProgramCacheKey=()=>vertical?'fall-volume-v5':'river-depth-v5';}
 flowShader(waterMat,false);flowShader(fallMat,true);
-iceMat.bumpMap=texture('rock',true);iceMat.bumpScale=.17;
-function addWater(geo,mat){const a=new THREE.Mesh(geo,mat),b=new THREE.Mesh(geo,iceMat);a.receiveShadow=b.receiveShadow=true;waterGroup.add(a);iceGroup.add(b);}
-function meshGeo(pos,uv,idx){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;}
-let pondReflection=null;const pondClock={value:0};
-if(biome==='pond'){const pos=[pondX,pondLevel+.045,pondZ],uv=[.5,.5],idx=[];const n=160;for(let i=0;i<n;i++){let a=i/n*Math.PI*2,r=1+.055*Math.sin(a*5)+.035*Math.cos(a*3);pos.push(pondX+pondRX*r*Math.cos(a),pondLevel+.045,pondZ+pondRZ*r*Math.sin(a));uv.push(.5+.5*Math.cos(a),.5+.5*Math.sin(a));}for(let i=0;i<n;i++)idx.push(0,(i+1)%n+1,i+1);const pondGeo=meshGeo(pos,uv,idx);const frozen=new THREE.Mesh(pondGeo,iceMat);frozen.receiveShadow=true;iceGroup.add(frozen);
-// Planar reflection uses the actual scene, with normal-like distortion and Fresnel.
-const local=pondGeo.clone();local.translate(-pondX,-pondLevel-.045,-pondZ);local.rotateX(Math.PI/2);
-const shader={uniforms:{color:{value:new THREE.Color(0x30564d)},tDiffuse:{value:null},textureMatrix:{value:new THREE.Matrix4()},time:pondClock,storm:{value:0}},vertexShader:'uniform mat4 textureMatrix;varying vec4 vUv;varying vec3 vWorld;void main(){vUv=textureMatrix*vec4(position,1.);vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`
-uniform sampler2D tDiffuse;uniform vec3 color;uniform float time;uniform float storm;varying vec4 vUv;varying vec3 vWorld;
-void main(){vec2 p=vWorld.xz;vec2 wave=vec2(sin(p.x*.72+p.y*.31+time*.83)+sin(p.y*1.31-time*1.1)*.45,cos(p.y*.85-p.x*.26+time*.9)+sin(p.x*1.4+time*.75)*.38);vec2 uv=vUv.xy/vUv.w;uv+=wave*(.0022+storm*.003);vec3 refl=texture2D(tDiffuse,clamp(uv,vec2(.002),vec2(.998))).rgb;vec3 view=normalize(cameraPosition-vWorld);float fres=.035+.90*pow(1.-clamp(view.y,0.,1.),3.);float d=length((p-vec2(-12.,12.))/vec2(29.,23.));vec3 base=mix(color*.66,vec3(.19,.30,.22),smoothstep(.64,1.01,d));float glint=pow(max(0.,sin(p.x*2.6+p.y*1.1+time*1.4)*cos(p.y*1.7-time)),18.)*.045;gl_FragColor=vec4(mix(base,refl,clamp(fres+.17,0.,.95))+glint,.82+fres*.16);
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-}`};
-pondReflection=new Reflector(local,{textureWidth:768,textureHeight:768,clipBias:.003,color:0x30564d,shader});pondReflection.position.set(pondX,pondLevel+.045,pondZ);pondReflection.rotation.x=-Math.PI/2;pondReflection.material.transparent=true;pondReflection.material.depthWrite=false;pondReflection.material.uniforms.time=pondClock;waterGroup.add(pondReflection);
+function meshGeo(pos,uv,idx,depth){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('waterDepth',new THREE.Float32BufferAttribute(depth||new Array(pos.length/3).fill(1),1));g.setIndex(idx);g.computeVertexNormals();return g;}
+function liquid(geo,mat,withIce=true){const a=new THREE.Mesh(geo,mat);a.receiveShadow=true;waterGroup.add(a);liquidMeshes.push(a);if(withIce){const b=new THREE.Mesh(geo,iceMat);b.receiveShadow=true;iceGroup.add(b);}return a;}
+let pondReflection=null;
+if(biome==='pond'){
+ const pos=[pondX,pondLevel+.045,pondZ],uv=[.5,.5],idx=[],depth=[4.2],n=128,rings=28;
+ for(let j=1;j<=rings;j++)for(let i=0;i<n;i++){const a=i/n*Math.PI*2,r=(j/rings)*(1+.055*Math.sin(a*5)+.035*Math.cos(a*3)),x=pondX+pondRX*r*Math.cos(a),z=pondZ+pondRZ*r*Math.sin(a);pos.push(x,pondLevel+.045,z);uv.push(.5+.5*r*Math.cos(a),.5+.5*r*Math.sin(a));depth.push(Math.max(0,pondLevel+.045-terrainHeight(x,z)));}
+ for(let i=0;i<n;i++)idx.push(0,1+(i+1)%n,1+i);
+ for(let j=1;j<rings;j++)for(let i=0;i<n;i++){let a=1+(j-1)*n+i,b=1+(j-1)*n+(i+1)%n,c=1+j*n+i,d=1+j*n+(i+1)%n;idx.push(a,b,c,b,d,c);}
+ const pondGeo=meshGeo(pos,uv,idx,depth),frozen=new THREE.Mesh(pondGeo,iceMat);frozen.receiveShadow=true;iceGroup.add(frozen);
+ const local=pondGeo.clone();local.translate(-pondX,-pondLevel-.045,-pondZ);local.rotateX(Math.PI/2);
+ const shader={uniforms:{color:{value:new THREE.Color(0x30564d)},tDiffuse:{value:null},textureMatrix:{value:new THREE.Matrix4()},flowTime:flowClock,storm:{value:0},ripples:{value:rippleData}},vertexShader:'uniform mat4 textureMatrix;attribute float waterDepth;varying float vDepth;varying vec4 vUv;varying vec3 vWorld;'+rippleGLSL+'void main(){vec3 p=position;vWorld=(modelMatrix*vec4(p,1.)).xyz;vDepth=waterDepth;p.z+=(.045*sin(vWorld.x*.9+vWorld.z*.6+flowTime*1.5)+ripple(vWorld.xz)*.06)*smoothstep(0.,.4,vDepth);vUv=textureMatrix*vec4(p,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}',fragmentShader:'uniform sampler2D tDiffuse;uniform vec3 color;uniform float storm;varying vec4 vUv;varying vec3 vWorld;varying float vDepth;'+rippleGLSL+noiseGLSL+'\n'+
+ 'void main(){vec2 p=vWorld.xz;float r=ripple(p);vec2 wave=vec2(sin(p.x*.72+p.y*.31+flowTime*.83)+sin(p.y*1.31-flowTime*1.1)*.45,cos(p.y*.85-p.x*.26+flowTime*.9)+sin(p.x*1.4+flowTime*.75)*.38);vec2 uv=vUv.xy/vUv.w+(wave+r*.6)*(.0028+storm*.004);vec3 refl=texture2D(tDiffuse,clamp(uv,vec2(.002),vec2(.998))).rgb;vec3 V=normalize(cameraPosition-vWorld);float fres=.025+.9*pow(1.-clamp(abs(V.y),0.,1.),4.);float d=max(vDepth,0.);vec3 base=mix(vec3(.25,.39,.29),vec3(.035,.17,.16),1.-exp(-d*.65));float n=wNoise(p*1.7+wave*.2);float caustic=pow(max(0.,sin(p.x*2.1+wave.x)*cos(p.y*2.3+wave.y)),8.)*.18*exp(-d*.9);float foam=(1.-smoothstep(.05,.26,d))*smoothstep(.43,.78,n);vec3 c=mix(base+caustic,refl,clamp(fres+.06,0.,.94));c=mix(c,vec3(.76,.87,.79),foam*.46+abs(r)*.08);gl_FragColor=vec4(c,smoothstep(.005,.35,d)*(.42+.48*(1.-exp(-d*.7))+.10*fres));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'};
+ pondReflection=new Reflector(local,{textureWidth:768,textureHeight:768,clipBias:.003,color:0x30564d,shader});pondReflection.position.set(pondX,pondLevel+.045,pondZ);pondReflection.rotation.x=-Math.PI/2;pondReflection.material.transparent=true;pondReflection.material.depthWrite=false;pondReflection.material.side=THREE.DoubleSide;pondReflection.material.uniforms.flowTime=flowClock;pondReflection.material.uniforms.ripples={value:rippleData};waterGroup.add(pondReflection);liquidMeshes.push(pondReflection);
 }
-if(biome==='mountain'){const pos=[],uv=[],idx=[];const n=180;for(let i=0;i<=n;i++){const x=mix(-27,edgeX,i/n),z=streamZ(x),width=1.8+.45*Math.sin(i*.15);const yy=terrainHeight(x,z)+.50;for(const side of [-1,1]){let zz=z+width*side;pos.push(x,Math.max(yy,terrainHeight(x,zz)+.06),zz);uv.push((side+1)/2,i/n*3);}if(i<n){let a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}}addWater(meshGeo(pos,uv,idx),waterMat);
-const fp=[],fu=[],fi=[],rows=72,cols=18,top=terrainHeight(edgeX,0)+.28;
-for(let j=0;j<=rows;j++){let t=j/rows;for(let i=0;i<=cols;i++){let u=i/cols,z=(u-.5)*(3.6+3*t);fp.push(edgeX+.08+8*Math.pow(t,.68)+Math.sin(u*27+t*8)*.36*t,top-96*t,z+Math.sin(t*5)*t*.5);fu.push(u,t);}if(j<rows)for(let i=0;i<cols;i++){let a=j*(cols+1)+i,b=a+1,c=a+cols+1;fi.push(a,b,c,b,c+1,c);}}addWater(meshGeo(fp,fu,fi),fallMat);
-for(let i=0;i<44;i++){let t=rand()*.93,z=(rand()-.5)*(3.5+3*t),len=2+rand()*12;const spike=new THREE.Mesh(new THREE.ConeGeometry(.12+rand()*.5,len,7),iceMat);spike.rotation.z=Math.PI;spike.position.set(edgeX+.5+9*Math.pow(t,.8)+rand()*.5,top-96*t-len*.43,z);spike.castShadow=true;iceGroup.add(spike);}
+const fallTop=biome==='mountain'?streamLevel(edgeX)+.045:0;
+function fallCenter(t){return new THREE.Vector3(edgeX+.08+5.5*Math.sqrt(t)+4*t,fallTop-100*t,Math.sin(t*7)*t*.85);}
+if(biome==='mountain'){
+ const pos=[],uv=[],idx=[],depth=[],n=200,cross=16;
+ for(let i=0;i<=n;i++){const x=mix(streamStart,edgeX,i/n),z=streamZ(x),width=streamWidth(x),yy=streamLevel(x)+.045;for(let j=0;j<=cross;j++){const u=j/cross,zz=z+(u*2-1)*width;pos.push(x,yy,zz);uv.push(u,i/n);depth.push(Math.max(0,yy-terrainHeight(x,zz)));}if(i<n)for(let j=0;j<cross;j++){let a=i*(cross+1)+j,b=a+1,c=a+cross+1;idx.push(a,b,c,b,c+1,c);}}
+ liquid(meshGeo(pos,uv,idx,depth),waterMat);
+ // A round, irregular cross section instead of a rectangular hanging ribbon.
+ const fp=[],fu=[],fi=[],rows=100,cols=24;
+ for(let j=0;j<=rows;j++){const t=j/rows,p=fallCenter(t),w=streamWidth(edgeX)*(1-.46*smooth(t,.04,.42))*(1-.53*smooth(t,.68,1)),thick=.12+.48*smooth(t,0,.16);for(let i=0;i<=cols;i++){const u=i/cols,a=u*6.2831853,r=1+.16*Math.sin(a*5+t*27)+.09*Math.sin(a*11-t*19);fp.push(p.x+Math.cos(a)*thick*r,p.y,p.z+Math.sin(a)*w*r);fu.push(u,t);}if(j<rows)for(let i=0;i<cols;i++){let a=j*(cols+1)+i,b=a+1,c=a+cols+1;fi.push(a,b,c,b,c+1,c);}}
+ liquid(meshGeo(fp,fu,fi),fallMat,false);
+ // Frozen cascade: overlapping individually tapered icicles, not a frozen sheet.
+ for(let i=0;i<70;i++){const t=rand()*.78,p=fallCenter(t),len=3+rand()*15,r=.10+rand()*.48;const g=new THREE.CylinderGeometry(r,.018,len,7,3);const a=g.attributes.position;for(let k=0;k<a.count;k++){let x=a.getX(k),y=a.getY(k),z=a.getZ(k),n=1+.15*noise(y*1.1+x*3,z*3);a.setXYZ(k,x*n,y,z*n);}g.computeVertexNormals();const spike=new THREE.Mesh(g,iceMat);spike.position.set(p.x+(rand()-.5)*.95,p.y-len*.40,p.z+(rand()-.5)*streamWidth(edgeX)*1.8);spike.rotation.set((rand()-.5)*.09,0,(rand()-.5)*.08);spike.castShadow=true;iceGroup.add(spike);}
 }
 if(biome==='desert'){hanging.visible=false;const cactusMat=new THREE.MeshStandardMaterial({color:0x75805a,roughness:.9});const g=new THREE.CylinderGeometry(.22,.31,1,9);const cactus=new THREE.InstancedMesh(g,cactusMat,72);for(let i=0;i<24;i++){let x,z;do{x=(rand()-.5)*160;z=(rand()-.5)*160;}while(rel(x,z)>.82);let y=terrainHeight(x,z),h=2+rand()*3;for(let j=0;j<3;j++){dummy.position.set(x+(j===0?0:j===1?.48:-.48),y+h*(j===0?.5:.65),z);dummy.rotation.set(0,0,j===0?0:j===1?-.55:.55);dummy.scale.set(1,j===0?h:h*.45,1);dummy.updateMatrix();cactus.setMatrixAt(i*3+j,dummy.matrix);}}cactus.castShadow=cactus.receiveShadow=true;scene.add(cactus);}
 
-const mistCount=biome==='mountain'?760:0,mistData=[],mistPositions=new Float32Array(mistCount*3);
+const mistCount=biome==='mountain'?1100:0,mistData=[],mistPositions=new Float32Array(mistCount*3);
 for(let i=0;i<mistCount;i++)mistData.push({p:rand(),a:rand()*6.283,r:rand(),v:.15+rand()*.25});
 const mistCanvas=document.createElement('canvas');mistCanvas.width=mistCanvas.height=64;const mc=mistCanvas.getContext('2d'),mg=mc.createRadialGradient(32,32,1,32,32,32);mg.addColorStop(0,'rgba(240,250,255,.65)');mg.addColorStop(1,'rgba(240,250,255,0)');mc.fillStyle=mg;mc.fillRect(0,0,64,64);
-const mistGeo=new THREE.BufferGeometry();mistGeo.setAttribute('position',new THREE.BufferAttribute(mistPositions,3));const fallMist=new THREE.Points(mistGeo,new THREE.PointsMaterial({map:new THREE.CanvasTexture(mistCanvas),color:0xd6e7e4,size:3.2,transparent:true,opacity:.48,depthWrite:false}));fallMist.frustumCulled=false;waterGroup.add(fallMist);
+const mistGeo=new THREE.BufferGeometry();mistGeo.setAttribute('position',new THREE.BufferAttribute(mistPositions,3));const fallMist=new THREE.Points(mistGeo,new THREE.PointsMaterial({map:new THREE.CanvasTexture(mistCanvas),color:0xd6e7e4,size:1.25,transparent:true,opacity:.19,depthWrite:false}));fallMist.frustumCulled=false;waterGroup.add(fallMist);
 function updateWater(t){pondClock.value=t;if(pondReflection)pondReflection.material.uniforms.storm.value=weather()==='storm'?1:weather()==='rain'?.5:0;
-if(!cold()&&mistCount){for(let i=0;i<mistCount;i++){const m=mistData[i],p=(m.p+t*m.v)%1,spread=(.4+7*p*p)*m.r;mistPositions[i*3]=edgeX+1+8*Math.pow(p,.68)+Math.cos(m.a+t*.3)*spread;mistPositions[i*3+1]=terrainHeight(edgeX,0)-104*p;mistPositions[i*3+2]=Math.sin(m.a+t*.3)*spread;}mistGeo.attributes.position.needsUpdate=true;}}
+if(!cold()&&mistCount){for(let i=0;i<mistCount;i++){const m=mistData[i],p=(m.p+t*m.v)%1,spread=(.35+9*p*p)*m.r,c=fallCenter(p);mistPositions[i*3]=c.x+Math.cos(m.a+t*.3)*spread;mistPositions[i*3+1]=c.y;mistPositions[i*3+2]=c.z+Math.sin(m.a+t*.3)*spread;}mistGeo.attributes.position.needsUpdate=true;}}
 
 const originalColors=meadow.geometry.attributes.color.array.slice(),cliffColors=cliff.geometry.attributes.color.array.slice(),snowColor=new THREE.Color(0xe0e9ee);
 function recolor(mesh,original,isCliff){const a=mesh.geometry.attributes.color,n=mesh.geometry.attributes.normal,pos=mesh.geometry.attributes.position;for(let i=0;i<a.count;i++){let c=new THREE.Color().fromArray(original,i*3);if(cold()){let cover=isCliff?clamp((n.getY(i)-.08)*.8,0,.7):clamp(.87+noise(pos.getX(i)*.12,pos.getZ(i)*.12)*.22-Math.max(0,.7-n.getY(i))*.6,0,1);c.lerp(snowColor,cover);}a.setXYZ(i,c.r,c.g,c.b);}a.needsUpdate=true;}
@@ -258,12 +282,12 @@ if(weather()==='storm'){if(t>nextFlash){nextFlash=t+4+rand()*9;flash=1;const p=[
  const matCache=new Map();function material(m){if(!matCache.has(m)){const q=m.clone();q.onBeforeCompile=()=>{};q.customProgramCacheKey=()=>'';if(q.bumpMap)q.bumpMap=null;matCache.set(m,q);rtOwned.push(q);}return matCache.get(m);}
  function addMesh(geometry,m,world,color){let mat=material(m);if(color){mat=mat.clone();mat.color.multiply(color);rtOwned.push(mat);}const o=new THREE.Mesh(geometry,mat);o.matrixAutoUpdate=false;o.matrix.copy(world);out.add(o);}
  const inst=new THREE.Matrix4(),world=new THREE.Matrix4(),col=new THREE.Color();
- scene.traverseVisible(o=>{if(!o.isMesh||o===sky||o===pondReflection||!o.geometry||!o.material?.isMeshStandardMaterial||Array.isArray(o.material))return;if(o===grass||o===sprayMesh)return; // expensive animated micro-geometry is omitted
+ scene.traverseVisible(o=>{if(o===probeBody||!o.isMesh||o===sky||o===pondReflection||!o.geometry||!o.material?.isMeshStandardMaterial||Array.isArray(o.material))return;if(o===grass||o===sprayMesh)return; // expensive animated micro-geometry is omitted
  if(o.isInstancedMesh){let limit=o===crownMesh?350:o===branchMesh?450:o===rocks?180:150;let n=Math.min(o.count,limit);for(let j=0;j<n;j++){let i=Math.floor(j*o.count/n);o.getMatrixAt(i,inst);world.multiplyMatrices(o.matrixWorld,inst);let color=null;if(o.instanceColor){o.getColorAt(i,col);color=col;}addMesh(o.geometry,o.material,world,color);}}else addMesh(o.geometry,o.material,o.matrixWorld,null);});
  if(pondReflection&&waterGroup.visible){const q=new THREE.MeshPhysicalMaterial({color:0x526e61,roughness:.075,metalness:0,transmission:.65,ior:1.333,thickness:.6,side:THREE.DoubleSide});rtOwned.push(q);const m=new THREE.Mesh(pondReflection.geometry,q);m.matrixAutoUpdate=false;m.matrix.copy(pondReflection.matrixWorld);out.add(m);}
  const lamp=new THREE.DirectionalLight(sun.color,sun.intensity*.85);lamp.position.copy(sun.position);lamp.target.position.copy(sun.target.position);out.add(lamp,lamp.target);out.updateMatrixWorld(true);return out;
  }
- async function startRT(){if(rtBusy||rtOn)return;rtBusy=true;const epoch=++rtEpoch;$('rt').textContent='Cancel ray tracing';$('rtstatus').textContent='Loading optional path tracer…';
+ async function startRT(){if(rtBusy||rtOn)return;if(playing)stopProbe();rtBusy=true;const epoch=++rtEpoch;$('rt').textContent='Cancel ray tracing';$('rtstatus').textContent='Loading optional path tracer…';
  try{if(!renderer.capabilities.isWebGL2)throw Error('WebGL 2 is required');const {WebGLPathTracer}=await import('three-gpu-pathtracer');if(epoch!==rtEpoch)return;$('rtstatus').textContent='Preparing static scene…';await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));if(epoch!==rtEpoch)return;
  rtScene=snapshot();tracer=new WebGLPathTracer(renderer);tracer.renderScale=.45;tracer.bounces=4;tracer.tiles.set(3,3);tracer.rasterizeScene=true;tracer.dynamicLowRes=false;tracer.setScene(rtScene,camera);rtCameraKey='';rtIdle=performance.now();rtOn=true;rtBusy=false;$('rt').textContent='Exit ray tracing';$('rtstatus').textContent='Hold camera still to accumulate samples.';
  }catch(e){if(epoch!==rtEpoch)return;stopRT();$('rtstatus').textContent='Ray tracing unavailable: '+e.message;console.warn(e);}}
@@ -271,16 +295,37 @@ if(weather()==='storm'){if(t>nextFlash){nextFlash=t+4+rand()*9;flash=1;const p=[
  for(const id of ['sun','exp','wind','density','woodland','hanging','weather','cold','quality'])$(id).addEventListener('input',()=>{if(rtOn||rtBusy){stopRT();$('rtstatus').textContent='Settings changed. Restart ray tracing to render the new scene.';}});
  function drawRT(t){if(!rtOn||!tracer)return false;try{const k=[...camera.position.toArray(),...camera.quaternion.toArray(),camera.aspect].map(x=>x.toFixed(5)).join(',');if(k!==rtCameraKey){rtCameraKey=k;rtIdle=t;tracer.updateCamera();}if(t-rtIdle<260)return false;if(tracer.samples<64)tracer.renderSample();$('rtstatus').textContent='Path traced · '+Math.floor(tracer.samples||0)+' / 64 samples · static preview';return true;}catch(e){stopRT();$('rtstatus').textContent='Ray tracing failed; normal rendering restored.';console.warn(e);return false;}}
 
+
+const probeGroup=new THREE.Group();probeGroup.visible=false;scene.add(probeGroup);
+const probeBody=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.85,5,10),new THREE.MeshStandardMaterial({color:0xe2c49a,roughness:.75}));probeBody.position.y=.75;probeBody.castShadow=true;probeGroup.add(probeBody);
+const keys=new Set();let playing=false,probeLast=0,probeRipple=0,probeVelY=0;
+function stopProbe(){playing=false;keys.clear();probeGroup.visible=false;$('probe').textContent='Enter water playtest';$('probeInfo').textContent='Click water to create ripples.';}
+function startProbe(){if(biome!=='pond'&&biome!=='mountain'){$('probeInfo').textContent='Select Pond or Mountain first.';return;}if(rtOn||rtBusy)stopRT();playing=true;probeGroup.visible=true;const x=biome==='pond'?pondX:edgeX-25,z=biome==='pond'?pondZ+pondRZ+3:streamZ(x)+streamWidth(x)+3;probeGroup.position.set(x,terrainHeight(x,z),z);probeVelY=0;camera.position.set(x+9,probeGroup.position.y+7,z+12);controls.target.copy(probeGroup.position).add(new THREE.Vector3(0,1,0));controls.update();$('probe').textContent='Exit water playtest';$('probeInfo').textContent='WASD move · Space jump · drag orbit';}
+$('probe').onclick=()=>playing?stopProbe():startProbe();
+addEventListener('keydown',e=>{if(!playing||['INPUT','SELECT','BUTTON'].includes(document.activeElement.tagName))return;const k=e.key.toLowerCase();if(['w','a','s','d',' '].includes(k)){e.preventDefault();keys.add(k);}});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
+const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
+renderer.domElement.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5||cold()||e.button!==0)return;const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);const hits=ray.intersectObjects(liquidMeshes,false);if(hits.length){const h=hits[0].point;disturbWater(h.x,h.z,1.25);}});
+function tickProbe(t){const dt=Math.min(.045,Math.max(0,t-probeLast));probeLast=t;if(!playing)return;const p=probeGroup.position,old=p.clone(),w=sampleWater(p.x,p.z),swim=w&&!w.frozen&&w.depth>.95;
+ const forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0));const move=new THREE.Vector3();if(keys.has('w'))move.add(forward);if(keys.has('s'))move.sub(forward);if(keys.has('d'))move.add(right);if(keys.has('a'))move.sub(right);if(move.lengthSq()>0)move.normalize();let speed=swim?3.0:w&&!w.frozen?3.8:5.6;const nx=p.x+move.x*speed*dt+(swim?w.current.x*dt*.5:0),nz=p.z+move.z*speed*dt+(swim?w.current.y*dt*.5:0);if(rel(nx,nz)<.965){p.x=nx;p.z=nz;}
+ const q=sampleWater(p.x,p.z),floor=terrainHeight(p.x,p.z),floating=q&&!q.frozen&&q.depth>.95,target=q&&q.frozen?q.surface:floating?q.surface-.82:floor;
+ if(floating){p.y=THREE.MathUtils.lerp(p.y,target,Math.min(1,dt*9));probeVelY=0;}else{if(keys.has(' ')&&p.y<=target+.04)probeVelY=5.5;probeVelY-=dt*15;p.y=Math.max(target,p.y+probeVelY*dt);if(p.y===target)probeVelY=0;}
+ probeBody.rotation.z=floating?.78:0;const delta=p.clone().sub(old);camera.position.add(delta);controls.target.add(delta);
+ if(q&&!q.frozen&&move.lengthSq()&&t-probeRipple>.24){disturbWater(p.x,p.z,floating?.7:.5);probeRipple=t;}
+ $('probeInfo').textContent=(q?q.frozen?'On ice':floating?'Swimming':'Wading':'On land')+(q?' · '+q.depth.toFixed(2)+' m depth':'')+' · WASD / Space';
+}
+
 let composer=null,ao=null,cinematic=false;
 function configureHigh(on){cinematic=on;if(on&&!composer){try{composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));ao=new SSAOPass(scene,camera,innerWidth,innerHeight);ao.kernelRadius=12;ao.minDistance=.002;ao.maxDistance=.18;composer.addPass(ao);composer.addPass(new OutputPass());}catch(e){cinematic=false;console.warn('AO unavailable',e);$('error').textContent='AO unavailable; using direct renderer.';}}if(composer){composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);}}
 
-$('surface').onclick=()=>{camera.position.set(12,terrainHeight(12,38)+3.2,38);controls.target.set(-30,terrainHeight(-30,0)+3.8,0);controls.update();};$('orbit').onclick=overview;
+$('surface').onclick=()=>{if(playing)stopProbe();camera.position.set(12,terrainHeight(12,38)+3.2,38);controls.target.set(-30,terrainHeight(-30,0)+3.8,0);controls.update();};$('orbit').onclick=()=>{if(playing)stopProbe();overview();};
 $('sun').oninput=updateSun;$('exp').oninput=()=>renderer.toneMappingExposure=+$('exp').value;$('wind').oninput=()=>windPower.value=+$('wind').value;
 function quality(){const q=$('quality').value;renderer.setPixelRatio(Math.min(devicePixelRatio,q==='high'?2:q==='medium'?1.5:1));const cap=Math.min(MAX,q==='low'?8000:q==='medium'?18000:MAX);grass.count=Math.min(cap,Math.round(MAX*+$('density').value/100));renderer.shadowMap.enabled=q!=='low';sprayMesh.visible=q!=='low';if(pondReflection){const n=q==='high'?1024:q==='medium'?768:384;pondReflection.getRenderTarget().setSize(n,n);}const sz=q==='high'?4096:q==='medium'?2048:1024;if(sun.shadow.mapSize.x!==sz){sun.shadow.mapSize.set(sz,sz);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}topMat.bumpScale=q==='high'?.34:.12;rockMat.bumpScale=q==='high'?1.35:.85;configureHigh(q==='high');scene.traverse(o=>{if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];for(const m of mats)m.needsUpdate=true;}});}
 $('density').oninput=()=>{grass.count=Math.min(MAX,$('quality').value==='low'?8000:$('quality').value==='medium'?18000:MAX,Math.round(MAX*+$('density').value/100));};$('quality').onchange=quality;renderer.toneMappingExposure=+$('exp').value;windPower.value=+$('wind').value;woodland.visible=$('woodland').checked&&biome!=='desert';hanging.visible=$('hanging').checked&&biome!=='desert';quality();
 $('export').onclick=async()=>{try{const data=await new GLTFExporter().parseAsync(terrain,{binary:true});const url=URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'}));const a=document.createElement('a');a.href=url;a.download='eclipse-island-terrain.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(e){$('error').textContent='Export failed: '+e.message;}};
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='h'&&!['INPUT','SELECT'].includes(document.activeElement.tagName))$('ui').hidden=!$('ui').hidden;});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight);if(rtOn||rtBusy)stopRT();});
-let frames=0,last=performance.now();renderer.setAnimationLoop(t=>{windTime.value=t*.001;controls.update();tickWeather(t*.001);if(drawRT(t)){}else if(cinematic&&composer){try{composer.render();}catch(e){cinematic=false;$('error').textContent='Cinematic AO failed; using direct rendering.';renderer.render(scene,camera);}}else renderer.render(scene,camera);frames++;if(t-last>800){$('stats').textContent=Math.round(frames*1000/(t-last))+' FPS · '+Math.round(renderer.info.render.triangles/1000)+'k triangles · '+grass.count.toLocaleString()+' grass clusters · '+treeSites.length+' trees';frames=0;last=t;}});
+let frames=0,last=performance.now();renderer.setAnimationLoop(t=>{windTime.value=t*.001;controls.update();tickProbe(t*.001);tickWeather(t*.001);if(drawRT(t)){}else if(cinematic&&composer){try{composer.render();}catch(e){cinematic=false;$('error').textContent='Cinematic AO failed; using direct rendering.';renderer.render(scene,camera);}}else renderer.render(scene,camera);frames++;if(t-last>800){$('stats').textContent=Math.round(frames*1000/(t-last))+' FPS · '+Math.round(renderer.info.render.triangles/1000)+'k triangles · '+grass.count.toLocaleString()+' grass clusters · '+treeSites.length+' trees';frames=0;last=t;}});
 </script>
 </body></html>
