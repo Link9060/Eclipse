@@ -301,8 +301,8 @@ const probeBody=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.85,5,10),new THREE
 const keys=new Set();let playing=false,probeLast=0,probeRipple=0,probeVelY=0;
 function stopProbe(){playing=false;keys.clear();probeGroup.visible=false;$('probe').textContent='Enter water playtest';$('probeInfo').textContent='Click water to create ripples.';}
 function startProbe(){if(biome!=='pond'&&biome!=='mountain'){$('probeInfo').textContent='Select Pond or Mountain first.';return;}if(rtOn||rtBusy)stopRT();playing=true;probeGroup.visible=true;const x=biome==='pond'?pondX:edgeX-25,z=biome==='pond'?pondZ+pondRZ+3:streamZ(x)+streamWidth(x)+3;probeGroup.position.set(x,terrainHeight(x,z),z);probeVelY=0;camera.position.set(x+9,probeGroup.position.y+7,z+12);controls.target.copy(probeGroup.position).add(new THREE.Vector3(0,1,0));controls.update();$('probe').textContent='Exit water playtest';$('probeInfo').textContent='WASD move · Space jump · drag orbit';}
-$('probe').onclick=()=>playing?stopProbe():startProbe();
-addEventListener('keydown',e=>{if(!playing||['INPUT','SELECT','BUTTON'].includes(document.activeElement.tagName))return;const k=e.key.toLowerCase();if(['w','a','s','d',' '].includes(k)){e.preventDefault();keys.add(k);}});
+$('probe').onclick=()=>{$('probe').blur();if(playing)stopProbe();else startProbe();};
+addEventListener('keydown',e=>{if(!playing||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))return;const k=e.key.toLowerCase();if(['w','a','s','d',' '].includes(k)){e.preventDefault();keys.add(k);}});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
 const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();let down=null;
 renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
