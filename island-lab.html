@@ -9,7 +9,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js"}}</script>
 </head>
 <body>
-<aside id="ui"><small>ENVIRONMENT R&D / 008</small><h1>ECLIPSE</h1><p>Biome, weather & rendering simulator</p><details open><summary>Environment</summary><label>Biome <select id="biome"><option value="woodland">Woodland</option><option value="mountain">Mountain & waterfall</option><option value="desert">Desert</option><option value="pond">Pond & meadow</option></select></label><label>Weather <select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option></select></label><label>Cold / freezing <input id="cold" type="checkbox"></label><div id="conditions" style="color:#a4b3b4;font-size:11px"></div></details><details open><summary>Atmosphere & rendering</summary>
+<aside id="ui"><small>ENVIRONMENT R&D / 009</small><h1>ECLIPSE</h1><p>Biome, weather & rendering simulator</p><details open><summary>Environment</summary><label>Biome <select id="biome"><option value="woodland">Woodland</option><option value="mountain">Mountain & waterfall</option><option value="desert">Desert</option><option value="pond">Pond & meadow</option></select></label><label>Weather <select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option></select></label><label>Cold / freezing <input id="cold" type="checkbox"></label><div id="conditions" style="color:#a4b3b4;font-size:11px"></div></details><details open><summary>Atmosphere & rendering</summary>
 <label>Sun elevation <input id="sun" type="range" min="8" max="85" value="38"></label>
 <label>Exposure <input id="exp" type="range" min="0.5" max="1.7" step=".05" value="1"></label>
 <label>Grass density <input id="density" type="range" min="0" max="100" value="65"></label>
@@ -82,7 +82,8 @@ function noise(x,z){let a=Math.floor(x),b=Math.floor(z),u=x-a,v=z-b;u=u*u*(3-2*u
 function fbm(x,z){let a=1,s=0,w=0;for(let i=0;i<5;i++){s+=noise(x,z)*a;w+=a;x=x*2.03+17;z=z*2.03-31;a*=.48;}return s/w;}
 function radius(t){const x=Math.cos(t),z=Math.sin(t);return 98*(1+.115*Math.sin(3*t+.6)+.068*Math.sin(5*t-1)+.045*fbm(x*4.1+17,z*4.1-9)+.034*fbm(x*13.5-3,z*13.5+7)+.012*Math.sin(27*t+.9));}
 function rimErosion(x,z,r){const t=Math.atan2(z,x),a=Math.cos(t),b=Math.sin(t);const gullies=Math.pow(1-Math.abs(noise(a*9+8,b*9-3)),2.5);return smooth(r,.78,1)*(1.5+2.9*gullies+1.1*fbm(a*15+2,b*15+5))+smooth(r,.93,1)*(.8+1.2*noise(x*.18,z*.18));}
-function meadowHeight(x,z,r){const broad=5.5*noise(x*.014,z*.014)+2.2*noise(x*.029+8,z*.029-7)+.38*noise(x*.075,z*.075);const hills=11*Math.exp(-((x+34)**2+(z-14)**2)/2800)+7*Math.exp(-((x-30)**2+(z+28)**2)/2200);return 5+broad+hills-2.4*smooth(r,.78,1)-rimErosion(x,z,r);}
+function rimBevel(r){return 2.65*Math.pow(clamp((r-.91)/.09,0,1),2.3);}
+function meadowHeight(x,z,r){const broad=5.5*noise(x*.014,z*.014)+2.2*noise(x*.029+8,z*.029-7)+.38*noise(x*.075,z*.075);const hills=11*Math.exp(-((x+34)**2+(z-14)**2)/2800)+7*Math.exp(-((x-30)**2+(z+28)**2)/2200);return 5+broad+hills-2.4*smooth(r,.78,1)-rimErosion(x,z,r)-rimBevel(r);}
 const pondX=-12,pondZ=12,pondRX=29,pondRZ=23,pondLevel=7.5;
 function pondRadius(x,z){const a=Math.atan2((z-pondZ)/pondRZ,(x-pondX)/pondRX);return Math.hypot((x-pondX)/pondRX,(z-pondZ)/pondRZ)/(1+.055*Math.sin(a*5)+.035*Math.cos(a*3));}
 const edgeX=radius(0),streamStart=-31,streamEnd=edgeX;
@@ -104,7 +105,7 @@ function streamDepth(x){return .74+.92*smooth(x,-18,12)*(1-smooth(x,50,edgeX))-.
 const fallLaunchSpeed=7.0,fallGravity=9.81,fallDuration=Math.sqrt(2*100/fallGravity);
 function streamSpeed(x){const slope=Math.max(0,(streamLevel(x-.35)-streamLevel(x+.35))/.7);const natural=1.25+3.8*smooth(slope,.05,.75)+.7*(2.5/streamWidth(x));return mix(natural,fallLaunchSpeed,smooth(x,edgeX-19,edgeX));}
 function height(x,z,r){const base=meadowHeight(x,z,r);
- if(biome==='desert'){const dunes=5*Math.sin(x*.065+z*.022+noise(z*.025,x*.014)*1.5)+2.5*Math.sin(x*.11-z*.045);return 7+dunes*(1-smooth(r,.72,1))+3*noise(x*.02,z*.02)-2*smooth(r,.8,1)-rimErosion(x,z,r);}
+ if(biome==='desert'){const dunes=5*Math.sin(x*.065+z*.022+noise(z*.025,x*.014)*1.5)+2.5*Math.sin(x*.11-z*.045);return 7+dunes*(1-smooth(r,.72,1))+3*noise(x*.02,z*.02)-2*smooth(r,.8,1)-rimErosion(x,z,r)-rimBevel(r);}
  if(biome==='pond'){const d=pondRadius(x,z),bowl=pondLevel-4.2*(1-Math.min(1,d*d))+.12*noise(x*.15,z*.15)*(1-Math.min(1,d));return mix(bowl,Math.max(base,pondLevel+.8),smooth(d,1,1.48));}
  if(biome==='mountain'){const m=mountainBase(x,z,r),d=Math.abs(z-streamZ(x))/streamWidth(x),level=streamLevel(x);const bed=level-streamDepth(x)*(1-Math.min(1,d*d))+Math.max(0,d-1)*1.45;return mix(m,bed,(1-smooth(d,1,2.55))*smooth(x,streamStart-8,streamStart-4));}
  return base;
@@ -131,12 +132,14 @@ function terrainTile(kind){
  if(kind==='dirt'){height=.25+.30*b+.22*d+.13*e;value=.18+.34*a+.25*b+.13*d+.10*grain;}
  if(kind==='stone'||kind==='cliff'){
  const warp=periodic(u,v,5,31),warp2=periodic(u,v,8,37);
- const strata=.5+.5*Math.sin(Math.PI*2*(v*(kind==='cliff'?5:4)+warp*.95+.20*Math.sin(u*Math.PI*2)));
- const grainRock=periodic(u+warp*.055,v+warp2*.055,23,51);
- const joint=1-smooth(Math.abs(periodic(u+warp*.10,v+warp2*.10,8,59)-.50),.012,.075);
- const fracture=1-smooth(Math.abs(b-.52),.009,.052),patches=periodic(u,v,7,43);
- height=.24+.28*a+.17*grainRock+.10*d+.075*strata-.16*fracture-.11*joint;
- value=.24+.30*a+.17*patches+.11*grainRock+.08*strata+.04*e-.18*fracture-.16*joint;}
+ const grainRock=periodic(u+warp*.07,v+warp2*.07,29,51);
+ const minerals=periodic(u,v,9,43),coarse=periodic(u,v,17,67);
+ const strata=.5+.5*Math.sin(Math.PI*2*(v*(kind==='cliff'?4:3)+warp*.65+.15*Math.sin(u*Math.PI*2)));
+ const seamField=periodic(u+warp*.05,v+warp2*.05,11,59);
+ const pits=smooth(seamField,.73,.92)*smooth(coarse,.35,.68);
+ const chips=smooth(d,.60,.86)*smooth(e,.34,.80);
+ height=.23+.21*a+.19*grainRock+.13*coarse+.07*strata+.09*chips-.15*pits;
+ value=.25+.24*a+.17*minerals+.15*grainRock+.09*coarse+.045*strata+.06*e-.20*pits+.06*chips;}
  if(kind==='snow'){height=.35+.28*b+.15*e;value=.55+.22*a+.16*b+.07*grain;}
  if(kind==='sand'){const ripple=.5+.5*Math.sin(Math.PI*2*(v*17+periodic(u,v,3,28)*.22));height=.28+.20*b+.19*ripple+.07*grain;value=.28+.32*a+.16*b+.17*ripple+.07*grain;}
  const k=(y*size+x)*4;for(let j=0;j<3;j++)im.data[k+j]=Math.round(mix(palette[0][j],palette[1][j],clamp(value,0,1)));im.data[k+3]=Math.round(clamp(height,0,1)*255);
@@ -145,24 +148,24 @@ function terrainTile(kind){
 const terrainTextures={grass:terrainTile('grass'),dirt:terrainTile('dirt'),stone:terrainTile('stone'),cliff:terrainTile('cliff'),snow:terrainTile('snow'),sand:terrainTile('sand')};
 const terrainState={wet:{value:0},cold:{value:0},exposure:{value:+$('rockExposure').value/100},detail:{value:1},debug:{value:$('materialView').value==='weights'?1:0}};
 const terrainBase=biome==='desert'?terrainTextures.sand:terrainTextures.grass;
-function terrainMasks(up,y,bank,path,edge,variation,isCliff){
+function terrainMasks(up,y,bank,path,edge,variation,depth){
  const angle=Math.acos(clamp(up,0,1))*180/Math.PI;
  const steep=angle+(terrainState.exposure.value-.5)*23+variation*9+(biome==='mountain'?14*smooth(y,17,49):0);
  let dirt=smooth(steep,12,30),stone=smooth(steep,25,46),cliff=smooth(steep,50,76);
- if(isCliff){stone=1;cliff=Math.max(.58,cliff);dirt=1;}else{dirt=Math.max(dirt,stone,bank*.92,path*.86,edge*.7);stone=Math.max(stone,edge*.46);cliff=Math.max(cliff,edge*.14);}
- const snow=terrainState.cold.value*smooth(up,.22,.79)*clamp(.88+variation*.24,0,1)*(1-bank*.17);
+ dirt=Math.max(dirt,stone,bank*.92,path*.86,edge*.7);stone=Math.max(stone,edge*.46);cliff=Math.max(cliff,edge*.14);const rockDepth=smooth(depth,0,.16);dirt=mix(dirt,1,rockDepth);stone=mix(stone,1,rockDepth);cliff=Math.max(cliff,.58*rockDepth);
+ const snow=terrainState.cold.value*smooth(up,.22,.79)*clamp(.88+variation*.24,0,1)*(1-bank*.17)*(1-.65*smooth(edge,.55,1)*(1-smooth(depth,.07,.26)));
  return {base:1-dirt,dirt:dirt*(1-stone),stone:dirt*stone*(1-cliff),cliff:dirt*stone*cliff,snow};
 }
 function installTerrainMaterial(mat,isCliff){
  mat.onBeforeCompile=shader=>{
  for(const [k,v] of Object.entries(terrainState))shader.uniforms['terrain_'+k]=v;
  for(const [k,v] of Object.entries({base:terrainBase,dirt:terrainTextures.dirt,stone:terrainTextures.stone,cliff:terrainTextures.cliff,snow:terrainTextures.snow}))shader.uniforms['t_'+k]={value:v};
- shader.vertexShader='attribute vec3 terrainContext; varying vec3 terrainWorld; varying vec3 terrainNormal; varying vec3 terrainCtx;\n'+shader.vertexShader;
- shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainWorld=(modelMatrix*vec4(position,1.0)).xyz;terrainNormal=normalize(mat3(modelMatrix)*normal);terrainCtx=terrainContext;');
+ shader.vertexShader='attribute vec3 terrainContext; attribute float terrainRockDepth; varying vec3 terrainWorld; varying vec3 terrainNormal; varying vec3 terrainCtx; varying float terrainDepth;\n'+shader.vertexShader;
+ shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainWorld=(modelMatrix*vec4(position,1.0)).xyz;terrainNormal=normalize(mat3(modelMatrix)*normal);terrainCtx=terrainContext;terrainDepth=terrainRockDepth;');
  shader.fragmentShader=`
 uniform sampler2D t_base,t_dirt,t_stone,t_cliff,t_snow;
 uniform float terrain_wet,terrain_cold,terrain_exposure,terrain_detail,terrain_debug;
-varying vec3 terrainWorld,terrainNormal,terrainCtx;
+varying vec3 terrainWorld,terrainNormal,terrainCtx; varying float terrainDepth;
 float terrainHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float terrainNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(terrainHash(i),terrainHash(i+vec2(1.,0.)),f.x),mix(terrainHash(i+vec2(0.,1.)),terrainHash(i+vec2(1.,1.)),f.x),f.y);}
 vec4 projectTerrain(sampler2D tex,vec3 p,vec3 n,float scale){
@@ -176,19 +179,19 @@ float up=clamp(tn.y,0.,1.),angle=degrees(acos(up));
 float variation=(terrainNoise(terrainWorld.xz*.095)*.65+terrainNoise(terrainWorld.xz*.27)*.35)*2.-1.;
 float steep=angle+(terrain_exposure-.5)*23.+variation*9.+${biome==='mountain'?'14.*smoothstep(17.,49.,terrainWorld.y)':'0.'};
 float dirt=smoothstep(12.,30.,steep),stone=smoothstep(25.,46.,steep),cliff=smoothstep(50.,76.,steep);
-${isCliff?'dirt=1.;stone=1.;cliff=max(.58,cliff);':'dirt=max(dirt,max(stone,max(terrainCtx.x*.92,max(terrainCtx.y*.86,terrainCtx.z*.7))));stone=max(stone,terrainCtx.z*.46);cliff=max(cliff,terrainCtx.z*.14);'}
+dirt=max(dirt,max(stone,max(terrainCtx.x*.92,max(terrainCtx.y*.86,terrainCtx.z*.7))));stone=max(stone,terrainCtx.z*.46);cliff=max(cliff,terrainCtx.z*.14);float rockDepth=smoothstep(0.,.16,terrainDepth);dirt=mix(dirt,1.,rockDepth);stone=mix(stone,1.,rockDepth);cliff=max(cliff,.58*rockDepth);
 vec4 weights=vec4(1.-dirt,dirt*(1.-stone),dirt*stone*(1.-cliff),dirt*stone*cliff);
-float snow=terrain_cold*smoothstep(.22,.79,up)*clamp(.88+variation*.24,0.,1.)*(1.-terrainCtx.x*.17);
+float snow=terrain_cold*smoothstep(.22,.79,up)*clamp(.88+variation*.24,0.,1.)*(1.-terrainCtx.x*.17)*(1.-.65*smoothstep(.55,1.,terrainCtx.z)*(1.-smoothstep(.07,.26,terrainDepth)));
 vec4 b=projectTerrain(t_base,terrainWorld,tn,.33),d=projectTerrain(t_dirt,terrainWorld,tn,.32),r=projectTerrain(t_stone,terrainWorld,tn,.17),c=projectTerrain(t_cliff,terrainWorld,tn,.115);
 vec4 layer=b*weights.x+d*weights.y+r*weights.z+c*weights.w;
 layer=mix(layer,projectTerrain(t_snow,terrainWorld,tn,.40),snow);
 float macro=terrainNoise(terrainWorld.xz*.037+vec2(9.,3.))*.27+.84;
 float moisture=max(terrain_wet*.65,terrainCtx.x*.74*(1.-terrain_cold));
 vec3 albedo=layer.rgb*macro*mix(1.,.63,moisture);
-${isCliff?`float altitude=smoothstep(-112.,0.,terrainWorld.y);float streak=terrainNoise(vec2(terrainWorld.x*.105+terrainWorld.z*.13,terrainWorld.y*.023));float pocket=terrainNoise(terrainWorld.xz*.11+terrainWorld.y*.025);float weathering=mix(.69,1.12,altitude)*mix(.80,1.15,streak)*mix(.80,1.08,pocket);albedo*=weathering;float moss=smoothstep(.61,.83,streak)*smoothstep(-27.,-4.,terrainWorld.y)*smoothstep(.03,.48,up)*(1.-terrain_cold)*${biome==='desert'?'0.':'0.66'};albedo=mix(albedo,vec3(.10,.14,.055),moss); `:'float exposedRim=terrainCtx.z*terrainNoise(terrainWorld.xz*.26);albedo=mix(albedo,albedo*.78,exposedRim*.5);'}
+float altitude=smoothstep(-112.,0.,terrainWorld.y);float streak=terrainNoise(vec2(terrainWorld.x*.105+terrainWorld.z*.13,terrainWorld.y*.023));float pocket=terrainNoise(terrainWorld.xz*.11+terrainWorld.y*.025);float weathering=mix(.78,1.10,altitude)*mix(.86,1.12,streak)*mix(.87,1.06,pocket);albedo*=mix(1.,weathering,rockDepth);float moss=smoothstep(.61,.83,streak)*smoothstep(-27.,-4.,terrainWorld.y)*smoothstep(.03,.48,up)*(1.-terrain_cold)*rockDepth*${biome==='desert'?'0.':'0.66'};albedo=mix(albedo,vec3(.10,.14,.055),moss);float exposedRim=terrainCtx.z*terrainNoise(terrainWorld.xz*.26);albedo=mix(albedo,albedo*.78,exposedRim*.5*(1.-rockDepth));
 
-float surfaceHeight=layer.a*mix(.045,.115,weights.z+weights.w)*mix(.38,1.15,terrain_detail*.5);
-if(terrain_detail>1.5){float micro=terrainNoise(terrainWorld.xz*2.7+terrainWorld.y*.8);surfaceHeight+=(micro-.5)*.008;}
+float surfaceHeight=layer.a*mix(.035,.075,weights.z+weights.w)*mix(.35,.95,terrain_detail*.5);
+if(terrain_detail>1.5){float micro=terrainNoise(terrainWorld.xz*2.1+terrainWorld.y*.5);surfaceHeight+=(micro-.5)*.004;}
 diffuseColor.rgb*=terrain_debug>.5?mix(vec3(.12,.64,.13)*weights.x+vec3(.73,.40,.16)*weights.y+vec3(.42,.55,.75)*weights.z+vec3(.45,.18,.55)*weights.w,vec3(.94,.98,1.),snow):albedo;
 `;
  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',layerCode).replace('#include <color_fragment>','');
@@ -201,7 +204,7 @@ diffuseColor.rgb*=terrain_debug>.5?mix(vec3(.12,.64,.13)*weights.x+vec3(.73,.40,
  normal=normalize(max(abs(terrainDet),.000001)*normal-terrainGrad);
  `);
  };
- mat.customProgramCacheKey=()=>isCliff?'eclipse-layered-cliff-008':'eclipse-layered-ground-008';
+ mat.customProgramCacheKey=()=>isCliff?'eclipse-layered-cliff-009':'eclipse-layered-ground-009';
 }
 installTerrainMaterial(topMat,false);installTerrainMaterial(rockMat,true);
 const terrain=new THREE.Group();terrain.name='Eclipse_Island_Terrain';scene.add(terrain);
@@ -215,45 +218,62 @@ for(let i=0;i<S;i++)idx.push(0,1+(i+1)%S,1+i);
 for(let j=1;j<R;j++)for(let i=0;i<S;i++){let a=1+(j-1)*S+i,b=1+(j-1)*S+(i+1)%S,d=1+j*S+(i+1)%S,e=1+j*S+i;idx.push(a,b,e,b,d,e);}
 const meadow=makeMesh(p,c,uv,idx,topMat,'Meadow');
 p=[];c=[];uv=[];idx=[];
-const L=104;
-// Geological masses: irregular rim, recessed fault shelves and converging roots.
+const L=112;
+const bottomX=9,bottomZ=-13,bottomY=-119;
+// A rounded shoulder joins the top surface. Lower rings transition into a broad
+// Cartesian bottom surface instead of squeezing angular noise into one pole.
 function cliffPoint(t,f){
- const rr=radius(t),cx=Math.cos(t),cz=Math.sin(t),envelope=Math.sin(Math.PI*f);
- const base=Math.pow(1-f,.77)*(1+.13*f);
- const sector=noise(cx*3.6+4,cz*3.6-8),blocks=fbm(cx*6.1-2,cz*6.1+3);
- const upper=6*Math.exp(-Math.pow((f-.075)/.046,2))*smooth(f,0,.035)*(1+.60*sector);
- const recess=-9.3*Math.exp(-Math.pow((f-.195-.033*sector)/.071,2))*smooth(f,0,.065)*(1+.32*blocks);
- const shelf=9.4*Math.exp(-Math.pow((f-.315-.07*blocks)/.080,2))*smooth(f,0,.13)*(1+.55*sector);
- const fault=-5.1*Math.exp(-Math.pow((f-.48-.045*sector)/.066,2))*smooth(f,.12,.3)*(1-.48*blocks);
- const primary=18*noise(cx*3.3+f*.8+12,cz*3.3-f*.8-2)*envelope;
- const root=11*Math.pow(.5+.5*Math.cos(t*4+.55+f*.85),3)*Math.sin(Math.PI*Math.pow(f,.8));
- const joint=1-Math.abs(noise(cx*12+f*1.8,cz*12-f*1.4));
- const cracks=-5.6*Math.pow(joint,5)*envelope;
- const coarse=5.8*fbm(cx*8+f*4,cz*8-f*2)*envelope;
- const chips=1.6*noise(cx*35+f*15,cz*35-f*12)*envelope;
- const mask=1-smooth(f,.82,1);
- const rimOffset=(upper+recess+shelf+fault)*mask;
- const outlet=biome==='mountain'?1-.90*Math.exp(-Math.pow(Math.atan2(cz,cx)/.095,2))*(1-smooth(f,.04,.30)):1;
- const rad=Math.max(.28,rr*base+(rimOffset+Math.max(0,primary+root+coarse+chips))*outlet+Math.min(0,primary+root+coarse+chips)+cracks);
- const shift=smooth(f,0,1),dy=(9.5*noise(cx*4+f*3,cz*4-f*2)+3*fbm(cx*11+f*5,cz*11))*envelope;
- return new THREE.Vector3(cx*rad+shift*12,mix(height(cx*rr,cz*rr,1),-128,f)+dy,cz*rad-shift*11);
+ const rr=radius(t),cx=Math.cos(t),cz=Math.sin(t);
+ const edgeY=height(cx*rr,cz*rr,1);
+ if(f===0)return new THREE.Vector3(cx*rr,edgeY,cz*rr);
+ const sector=noise(cx*3.2+4,cz*3.2-8),sector2=fbm(cx*5.4-3,cz*5.4+6);
+ const outlet=biome==='mountain'?1-.96*Math.exp(-Math.pow(Math.atan2(cz,cx)/.095,2)):1;
+ const rimReach=3.6*(1-Math.exp(-f/.020))*Math.exp(-f/.11)*outlet;
+ const blendBottom=smooth(f,.55,.83),bodyRadius=rr*Math.pow(1-f,.76);
+ const capRadius=Math.max(.35,rr*1.18*(1-f));
+ const ringRadius=mix(bodyRadius,capRadius,blendBottom);
+ const center=smooth(f,.05,.94),shiftX=bottomX*center,shiftZ=bottomZ*center;
+ const x0=cx*ringRadius+shiftX,z0=cz*ringRadius+shiftZ,y0=mix(edgeY,bottomY,f);
+ // World-space fields preserve geological scale as the cross sections shrink.
+ const field=fbm(x0*.037+y0*.012,z0*.037-y0*.016);
+ const chunk=noise(x0*.085+y0*.029,z0*.085-y0*.020);
+ const fine=fbm(x0*.18+y0*.06,z0*.18-y0*.04);
+ const envelope=smooth(f,0,.07)*(1-smooth(f,.65,.96));
+ const ledge=5.5*Math.exp(-Math.pow((f-.14-.035*sector)/.075,2))*(.5+.5*sector2);
+ const alcove=-7.5*Math.exp(-Math.pow((f-.30-.07*sector2)/.11,2))*(.55+.45*sector);
+ const shoulder=6.5*Math.exp(-Math.pow((f-.47-.09*sector)/.14,2))*(.55+.45*sector2);
+ let offset=(13*field+4.2*chunk+1.15*fine+ledge+alcove+shoulder)*envelope;
+ offset=offset>0?offset*mix(outlet,1,smooth(f,.07,.31)):offset;
+ const rad=Math.max(.35,ringRadius+rimReach+offset);
+ const x=cx*rad+shiftX,z=cz*rad+shiftZ;
+ const relX=x-bottomX,relZ=z-bottomZ,dist=Math.hypot(relX,relZ);
+ const capY=bottomY+dist*.22+7.5*(fbm(x*.043+9,z*.043-3)-fbm(bottomX*.043+9,bottomZ*.043-3))*smooth(dist,0,12)+2.7*(noise(x*.12,z*.12)-noise(bottomX*.12,bottomZ*.12))*smooth(dist,0,7);
+ const upperY=edgeY-(edgeY-bottomY)*f+envelope*(6.8*field+2.1*chunk);
+ return new THREE.Vector3(x,mix(upperY,capY,blendBottom),z);
 }
 for(let j=0;j<=L;j++){let f=j/L;for(let i=0;i<=S;i++){let t=i/S*Math.PI*2;let {x,y,z}=cliffPoint(t,f);
 p.push(x,y,z);uv.push(i/S*32,f*15);let col=stone.clone().lerp(dark,clamp(.18+f*.54+noise(i%S*.17,f*23)*.24,0,1));col.lerp(soil,(1-smooth(f,0,.12))*.46);col.multiplyScalar(.90+.16*noise(i%S*.8,j*.61)+.045*Math.sin(f*72+t*2));c.push(col.r,col.g,col.b);
 }}
 for(let j=0;j<L;j++)for(let i=0;i<S;i++){let a=j*(S+1)+i,b=a+1,e=a+S+1,d=e+1;idx.push(a,b,e,b,d,e);}
-const tip=p.length/3;p.push(12,-128.4,-11);c.push(dark.r,dark.g,dark.b);uv.push(0,15);for(let i=0;i<S;i++)idx.push(L*(S+1)+i,L*(S+1)+i+1,tip);
+const tip=p.length/3;p.push(bottomX,bottomY,bottomZ);c.push(dark.r,dark.g,dark.b);uv.push(0,15);for(let i=0;i<S;i++)idx.push(L*(S+1)+i,L*(S+1)+i+1,tip);
 const cliff=makeMesh(p,c,uv,idx,rockMat,'Fractured_Cliffs');
 // Smooth the duplicate seam normals while keeping the terrain and cliff boundary separate.
 const norm=cliff.geometry.attributes.normal;for(let j=0;j<=L;j++){let a=j*(S+1),b=a+S;let n=new THREE.Vector3().fromBufferAttribute(norm,a).add(new THREE.Vector3().fromBufferAttribute(norm,b)).normalize();norm.setXYZ(a,n.x,n.y,n.z);norm.setXYZ(b,n.x,n.y,n.z);}norm.needsUpdate=true;
+const topNormals=meadow.geometry.attributes.normal;
+for(let i=0;i<S;i++){
+ const ti=1+(R-1)*S+i,ci=i;
+ const n=new THREE.Vector3().fromBufferAttribute(topNormals,ti).add(new THREE.Vector3().fromBufferAttribute(norm,ci)).normalize();
+ topNormals.setXYZ(ti,n.x,n.y,n.z);norm.setXYZ(ci,n.x,n.y,n.z);if(i===0)norm.setXYZ(S,n.x,n.y,n.z);
+}
+topNormals.needsUpdate=norm.needsUpdate=true;
 
 function contextFor(x,z,isCliff){if(isCliff)return [0,0,1];const r=rel(x,z);let bank=0;if(biome==='mountain'&&x>streamStart-5)bank=1-smooth(Math.abs(z-streamZ(x))/streamWidth(x),.90,1.58);if(biome==='pond')bank=1-smooth(Math.abs(pondRadius(x,z)-1),.025,.17);const path=(1-smooth(pathDist(x,z),.55,2.25))*(1-smooth(r,.72,.89))*(biome==='mountain'?.55:1);return [bank,path,smooth(r,.78,1)];}
 const fallbackPalette={base:new THREE.Color(biome==='desert'?0xc5a371:0x758645),dirt:new THREE.Color(0x92734f),stone:new THREE.Color(0x99958a),cliff:new THREE.Color(0x70665a),snow:new THREE.Color(0xe2edf2)};
-function updateTerrainFallback(mesh,isCliff,initialize=false){const g=mesh.geometry,p=g.attributes.position,n=g.attributes.normal,c=g.attributes.color;let ctx=g.getAttribute('terrainContext');if(!ctx){ctx=new THREE.BufferAttribute(new Float32Array(p.count*3),3);g.setAttribute('terrainContext',ctx);initialize=true;}
- const col=new THREE.Color(),tmp=new THREE.Color();for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);if(initialize)ctx.setXYZ(i,...contextFor(x,z,isCliff));const bank=ctx.getX(i),path=ctx.getY(i),edge=ctx.getZ(i),v=fbm(x*.095,z*.095),m=terrainMasks(n.getY(i),y,bank,path,edge,v,isCliff);col.setRGB(0,0,0);for(const k of ['base','dirt','stone','cliff'])col.add(tmp.copy(fallbackPalette[k]).multiplyScalar(m[k]));col.lerp(fallbackPalette.snow,m.snow);col.multiplyScalar((.93+v*.13)*(1-.30*Math.max(terrainState.wet.value*.65,bank*.74*(1-terrainState.cold.value))));c.setXYZ(i,col.r,col.g,col.b);}ctx.needsUpdate=true;c.needsUpdate=true;}
+function updateTerrainFallback(mesh,isCliff,initialize=false){const g=mesh.geometry,p=g.attributes.position,n=g.attributes.normal,c=g.attributes.color;let ctx=g.getAttribute('terrainContext'),depthAttr=g.getAttribute('terrainRockDepth');if(!ctx){ctx=new THREE.BufferAttribute(new Float32Array(p.count*3),3);g.setAttribute('terrainContext',ctx);initialize=true;}if(!depthAttr){depthAttr=new THREE.BufferAttribute(new Float32Array(p.count),1);g.setAttribute('terrainRockDepth',depthAttr);initialize=true;}
+ const col=new THREE.Color(),tmp=new THREE.Color();for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);if(initialize){const f=isCliff?Math.min(1,Math.floor(i/(S+1))/L):0;depthAttr.setX(i,f);const k=smooth(f,0,.12),v=contextFor(x,z,false);ctx.setXYZ(i,v[0]*(1-k),v[1]*(1-k),mix(v[2],1,k));}const bank=ctx.getX(i),path=ctx.getY(i),edge=ctx.getZ(i),v=fbm(x*.095,z*.095),m=terrainMasks(n.getY(i),y,bank,path,edge,v,depthAttr.getX(i));col.setRGB(0,0,0);for(const k of ['base','dirt','stone','cliff'])col.add(tmp.copy(fallbackPalette[k]).multiplyScalar(m[k]));col.lerp(fallbackPalette.snow,m.snow);col.multiplyScalar((.93+v*.13)*(1-.30*Math.max(terrainState.wet.value*.65,bank*.74*(1-terrainState.cold.value))));c.setXYZ(i,col.r,col.g,col.b);}ctx.needsUpdate=true;depthAttr.needsUpdate=true;c.needsUpdate=true;}
 updateTerrainFallback(meadow,false,true);updateTerrainFallback(cliff,true,true);
 function portableTerrainMaterial(source){return new THREE.MeshStandardMaterial({vertexColors:true,roughness:source.roughness,metalness:0});}
-function portableTerrain(){const group=new THREE.Group();group.name=terrain.name;for(const mesh of terrain.children){const g=mesh.geometry.clone();g.deleteAttribute('terrainContext');const m=portableTerrainMaterial(mesh.material),o=new THREE.Mesh(g,m);o.name=mesh.name;o.position.copy(mesh.position);o.quaternion.copy(mesh.quaternion);o.scale.copy(mesh.scale);group.add(o);}return group;}
+function portableTerrain(){const group=new THREE.Group();group.name=terrain.name;for(const mesh of terrain.children){const g=mesh.geometry.clone();g.deleteAttribute('terrainContext');g.deleteAttribute('terrainRockDepth');const m=portableTerrainMaterial(mesh.material),o=new THREE.Mesh(g,m);o.name=mesh.name;o.position.copy(mesh.position);o.quaternion.copy(mesh.quaternion);o.scale.copy(mesh.scale);group.add(o);}return group;}
 
 // Separate instanced vegetation, deliberately excluded from the reusable terrain GLB.
 let gp=[],gc=[],gi=[];for(let k=0;k<5;k++){let angle=k*2.4,w=.12+rand()*.10,h=.45+rand()*.6,ox=(rand()-.5)*.65,oz=(rand()-.5)*.65,dx=Math.cos(angle)*w,dz=Math.sin(angle)*w;let base=gp.length/3;gp.push(ox-dx,0,oz-dz,ox+dx,0,oz+dz,ox+dx*.48,h*.56,oz+dz*.48,ox-dx*.48,h*.56,oz-dz*.48,ox+.16*Math.sin(angle),h,oz+.16*Math.cos(angle));let a=new THREE.Color(0x526b32),b=new THREE.Color(0xa9bf67);for(let j=0;j<5;j++){let col=a.clone().lerp(b,j<2?0:j===4?1:.55);gc.push(col.r,col.g,col.b);}gi.push(base,base+1,base+2,base,base+2,base+3,base+3,base+2,base+4);}
