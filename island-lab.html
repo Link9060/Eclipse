@@ -9,7 +9,7 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js"}}</script>
 </head>
 <body>
-<aside id="ui"><small>ENVIRONMENT R&D / 007</small><h1>ECLIPSE</h1><p>Biome, weather & rendering simulator</p><details open><summary>Environment</summary><label>Biome <select id="biome"><option value="woodland">Woodland</option><option value="mountain">Mountain & waterfall</option><option value="desert">Desert</option><option value="pond">Pond & meadow</option></select></label><label>Weather <select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option></select></label><label>Cold / freezing <input id="cold" type="checkbox"></label><div id="conditions" style="color:#a4b3b4;font-size:11px"></div></details><details open><summary>Atmosphere & rendering</summary>
+<aside id="ui"><small>ENVIRONMENT R&D / 008</small><h1>ECLIPSE</h1><p>Biome, weather & rendering simulator</p><details open><summary>Environment</summary><label>Biome <select id="biome"><option value="woodland">Woodland</option><option value="mountain">Mountain & waterfall</option><option value="desert">Desert</option><option value="pond">Pond & meadow</option></select></label><label>Weather <select id="weather"><option value="clear">Clear</option><option value="rain">Rain</option><option value="storm">Thunderstorm</option></select></label><label>Cold / freezing <input id="cold" type="checkbox"></label><div id="conditions" style="color:#a4b3b4;font-size:11px"></div></details><details open><summary>Atmosphere & rendering</summary>
 <label>Sun elevation <input id="sun" type="range" min="8" max="85" value="38"></label>
 <label>Exposure <input id="exp" type="range" min="0.5" max="1.7" step=".05" value="1"></label>
 <label>Grass density <input id="density" type="range" min="0" max="100" value="65"></label>
@@ -19,7 +19,7 @@
 <label>Rock exposure <input id="rockExposure" type="range" min="0" max="100" value="62"></label>
 <label>Material preview <select id="materialView"><option value="normal">Natural</option><option value="weights">Layer weights</option></select></label>
 <label>Quality <select id="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High / cinematic</option></select></label>
-</details><button id="probe" type="button">Enter water playtest</button><div id="probeInfo" style="font-size:11px;color:#b4c8b5">Click water to create ripples.</div><button id="surface">Surface view</button><button id="orbit">Island overview</button><button id="rt">Ray-traced preview (experimental)</button><div id="rtstatus" style="font-size:11px;color:#b4c8b5" aria-live="polite"></div><button id="export">Export terrain GLB</button><p id="stats">Initializing renderer</p><a href="./index.html">Return to character creator</a><p id="error"></p></aside>
+</details><button id="probe" type="button">Enter water playtest</button><div id="probeInfo" style="font-size:11px;color:#b4c8b5">Click water to create ripples.</div><button id="surface">Surface view</button><button id="orbit">Island overview</button><button id="underside">Inspect underside</button><button id="rt">Ray-traced preview (experimental)</button><div id="rtstatus" style="font-size:11px;color:#b4c8b5" aria-live="polite"></div><button id="export">Export terrain GLB</button><p id="stats">Initializing renderer</p><a href="./index.html">Return to character creator</a><p id="error"></p></aside>
 <div id="status">Drag to orbit · Scroll to zoom · Right drag to pan · H to hide panel</div>
 <script type="module">
 import * as THREE from 'three';
@@ -80,8 +80,9 @@ function hash(x,z){let n=Math.imul(x,374761393)+Math.imul(z,668265263);n=Math.im
 const mix=THREE.MathUtils.lerp,clamp=THREE.MathUtils.clamp,smooth=THREE.MathUtils.smoothstep;
 function noise(x,z){let a=Math.floor(x),b=Math.floor(z),u=x-a,v=z-b;u=u*u*(3-2*u);v=v*v*(3-2*v);return mix(mix(hash(a,b),hash(a+1,b),u),mix(hash(a,b+1),hash(a+1,b+1),u),v)*2-1;}
 function fbm(x,z){let a=1,s=0,w=0;for(let i=0;i<5;i++){s+=noise(x,z)*a;w+=a;x=x*2.03+17;z=z*2.03-31;a*=.48;}return s/w;}
-function radius(t){return 98*(1+.10*Math.sin(3*t+.6)+.065*Math.sin(5*t-1)+.025*Math.sin(9*t)+.024*Math.sin(17*t+.7)+.022*fbm(Math.cos(t)*5,Math.sin(t)*5));}
-function meadowHeight(x,z,r){const broad=5.5*noise(x*.014,z*.014)+2.2*noise(x*.029+8,z*.029-7)+.38*noise(x*.075,z*.075);const hills=11*Math.exp(-((x+34)**2+(z-14)**2)/2800)+7*Math.exp(-((x-30)**2+(z+28)**2)/2200);return 5+broad+hills-4.6*smooth(r,.78,1);}
+function radius(t){const x=Math.cos(t),z=Math.sin(t);return 98*(1+.115*Math.sin(3*t+.6)+.068*Math.sin(5*t-1)+.045*fbm(x*4.1+17,z*4.1-9)+.034*fbm(x*13.5-3,z*13.5+7)+.012*Math.sin(27*t+.9));}
+function rimErosion(x,z,r){const t=Math.atan2(z,x),a=Math.cos(t),b=Math.sin(t);const gullies=Math.pow(1-Math.abs(noise(a*9+8,b*9-3)),2.5);return smooth(r,.78,1)*(1.5+2.9*gullies+1.1*fbm(a*15+2,b*15+5))+smooth(r,.93,1)*(.8+1.2*noise(x*.18,z*.18));}
+function meadowHeight(x,z,r){const broad=5.5*noise(x*.014,z*.014)+2.2*noise(x*.029+8,z*.029-7)+.38*noise(x*.075,z*.075);const hills=11*Math.exp(-((x+34)**2+(z-14)**2)/2800)+7*Math.exp(-((x-30)**2+(z+28)**2)/2200);return 5+broad+hills-2.4*smooth(r,.78,1)-rimErosion(x,z,r);}
 const pondX=-12,pondZ=12,pondRX=29,pondRZ=23,pondLevel=7.5;
 function pondRadius(x,z){const a=Math.atan2((z-pondZ)/pondRZ,(x-pondX)/pondRX);return Math.hypot((x-pondX)/pondRX,(z-pondZ)/pondRZ)/(1+.055*Math.sin(a*5)+.035*Math.cos(a*3));}
 const edgeX=radius(0),streamStart=-31,streamEnd=edgeX;
@@ -103,7 +104,7 @@ function streamDepth(x){return .74+.92*smooth(x,-18,12)*(1-smooth(x,50,edgeX))-.
 const fallLaunchSpeed=7.0,fallGravity=9.81,fallDuration=Math.sqrt(2*100/fallGravity);
 function streamSpeed(x){const slope=Math.max(0,(streamLevel(x-.35)-streamLevel(x+.35))/.7);const natural=1.25+3.8*smooth(slope,.05,.75)+.7*(2.5/streamWidth(x));return mix(natural,fallLaunchSpeed,smooth(x,edgeX-19,edgeX));}
 function height(x,z,r){const base=meadowHeight(x,z,r);
- if(biome==='desert'){const dunes=5*Math.sin(x*.065+z*.022+noise(z*.025,x*.014)*1.5)+2.5*Math.sin(x*.11-z*.045);return 7+dunes*(1-smooth(r,.72,1))+3*noise(x*.02,z*.02)-4*smooth(r,.8,1);}
+ if(biome==='desert'){const dunes=5*Math.sin(x*.065+z*.022+noise(z*.025,x*.014)*1.5)+2.5*Math.sin(x*.11-z*.045);return 7+dunes*(1-smooth(r,.72,1))+3*noise(x*.02,z*.02)-2*smooth(r,.8,1)-rimErosion(x,z,r);}
  if(biome==='pond'){const d=pondRadius(x,z),bowl=pondLevel-4.2*(1-Math.min(1,d*d))+.12*noise(x*.15,z*.15)*(1-Math.min(1,d));return mix(bowl,Math.max(base,pondLevel+.8),smooth(d,1,1.48));}
  if(biome==='mountain'){const m=mountainBase(x,z,r),d=Math.abs(z-streamZ(x))/streamWidth(x),level=streamLevel(x);const bed=level-streamDepth(x)*(1-Math.min(1,d*d))+Math.max(0,d-1)*1.45;return mix(m,bed,(1-smooth(d,1,2.55))*smooth(x,streamStart-8,streamStart-4));}
  return base;
@@ -129,11 +130,13 @@ function terrainTile(kind){
  if(kind==='grass'){const tufts=periodic(u,v,55,21);height=.18+.37*b+.25*tufts+.13*grain;value=.22+.28*a+.25*b+.19*tufts+.06*grain;}
  if(kind==='dirt'){height=.25+.30*b+.22*d+.13*e;value=.18+.34*a+.25*b+.13*d+.10*grain;}
  if(kind==='stone'||kind==='cliff'){
- const warp=periodic(u,v,5,31)*.16;
- const strata=.5+.5*Math.sin(Math.PI*2*(v*(kind==='cliff'?9:5)+warp*2+.15*Math.sin(u*Math.PI*2)));
- const joint=1-smooth(Math.abs(Math.sin(Math.PI*2*(u*5+v*3+warp))),.035,.20);
- const fracture=1-smooth(Math.abs(b-.52),.012,.060);
- height=.20+.31*a+.20*d+.20*strata-.13*fracture-.09*joint;value=.26+.33*a+.19*strata+.13*d+.09*e-.23*fracture-.13*joint;}
+ const warp=periodic(u,v,5,31),warp2=periodic(u,v,8,37);
+ const strata=.5+.5*Math.sin(Math.PI*2*(v*(kind==='cliff'?5:4)+warp*.95+.20*Math.sin(u*Math.PI*2)));
+ const grainRock=periodic(u+warp*.055,v+warp2*.055,23,51);
+ const joint=1-smooth(Math.abs(periodic(u+warp*.10,v+warp2*.10,8,59)-.50),.012,.075);
+ const fracture=1-smooth(Math.abs(b-.52),.009,.052),patches=periodic(u,v,7,43);
+ height=.24+.28*a+.17*grainRock+.10*d+.075*strata-.16*fracture-.11*joint;
+ value=.24+.30*a+.17*patches+.11*grainRock+.08*strata+.04*e-.18*fracture-.16*joint;}
  if(kind==='snow'){height=.35+.28*b+.15*e;value=.55+.22*a+.16*b+.07*grain;}
  if(kind==='sand'){const ripple=.5+.5*Math.sin(Math.PI*2*(v*17+periodic(u,v,3,28)*.22));height=.28+.20*b+.19*ripple+.07*grain;value=.28+.32*a+.16*b+.17*ripple+.07*grain;}
  const k=(y*size+x)*4;for(let j=0;j<3;j++)im.data[k+j]=Math.round(mix(palette[0][j],palette[1][j],clamp(value,0,1)));im.data[k+3]=Math.round(clamp(height,0,1)*255);
@@ -182,8 +185,10 @@ layer=mix(layer,projectTerrain(t_snow,terrainWorld,tn,.40),snow);
 float macro=terrainNoise(terrainWorld.xz*.037+vec2(9.,3.))*.27+.84;
 float moisture=max(terrain_wet*.65,terrainCtx.x*.74*(1.-terrain_cold));
 vec3 albedo=layer.rgb*macro*mix(1.,.63,moisture);
-float surfaceHeight=layer.a*mix(.085,.30,weights.z+weights.w)*mix(.38,1.35,terrain_detail*.5);
-if(terrain_detail>1.5){float micro=terrainNoise(terrainWorld.xz*2.7+terrainWorld.y*.8);surfaceHeight+=(micro-.5)*.025;}
+${isCliff?`float altitude=smoothstep(-112.,0.,terrainWorld.y);float streak=terrainNoise(vec2(terrainWorld.x*.105+terrainWorld.z*.13,terrainWorld.y*.023));float pocket=terrainNoise(terrainWorld.xz*.11+terrainWorld.y*.025);float weathering=mix(.69,1.12,altitude)*mix(.80,1.15,streak)*mix(.80,1.08,pocket);albedo*=weathering;float moss=smoothstep(.61,.83,streak)*smoothstep(-27.,-4.,terrainWorld.y)*smoothstep(.03,.48,up)*(1.-terrain_cold)*${biome==='desert'?'0.':'0.66'};albedo=mix(albedo,vec3(.10,.14,.055),moss); `:'float exposedRim=terrainCtx.z*terrainNoise(terrainWorld.xz*.26);albedo=mix(albedo,albedo*.78,exposedRim*.5);'}
+
+float surfaceHeight=layer.a*mix(.045,.115,weights.z+weights.w)*mix(.38,1.15,terrain_detail*.5);
+if(terrain_detail>1.5){float micro=terrainNoise(terrainWorld.xz*2.7+terrainWorld.y*.8);surfaceHeight+=(micro-.5)*.008;}
 diffuseColor.rgb*=terrain_debug>.5?mix(vec3(.12,.64,.13)*weights.x+vec3(.73,.40,.16)*weights.y+vec3(.42,.55,.75)*weights.z+vec3(.45,.18,.55)*weights.w,vec3(.94,.98,1.),snow):albedo;
 `;
  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',layerCode).replace('#include <color_fragment>','');
@@ -196,7 +201,7 @@ diffuseColor.rgb*=terrain_debug>.5?mix(vec3(.12,.64,.13)*weights.x+vec3(.73,.40,
  normal=normalize(max(abs(terrainDet),.000001)*normal-terrainGrad);
  `);
  };
- mat.customProgramCacheKey=()=>isCliff?'eclipse-layered-cliff-007':'eclipse-layered-ground-007';
+ mat.customProgramCacheKey=()=>isCliff?'eclipse-layered-cliff-008':'eclipse-layered-ground-008';
 }
 installTerrainMaterial(topMat,false);installTerrainMaterial(rockMat,true);
 const terrain=new THREE.Group();terrain.name='Eclipse_Island_Terrain';scene.add(terrain);
@@ -210,27 +215,39 @@ for(let i=0;i<S;i++)idx.push(0,1+(i+1)%S,1+i);
 for(let j=1;j<R;j++)for(let i=0;i<S;i++){let a=1+(j-1)*S+i,b=1+(j-1)*S+(i+1)%S,d=1+j*S+(i+1)%S,e=1+j*S+i;idx.push(a,b,e,b,d,e);}
 const meadow=makeMesh(p,c,uv,idx,topMat,'Meadow');
 p=[];c=[];uv=[];idx=[];
-const L=64;
-// Continuous cliff cross-section: the upper ring exactly matches the meadow boundary.
-function cliffPoint(t,f){const rr=radius(t),w=Math.sin(Math.PI*f);
-const taper=Math.pow(1-f,.80)*(1+.18*f);
-const strata=(2.5*Math.sin(f*25+Math.sin(t*3)*1.3)+1.1*Math.sin(f*54+t*5))*w;
-const erosion=10*fbm(Math.cos(t)*5+f*4,Math.sin(t)*5-f*6)*w;
-const fractures=3.5*Math.sin(t*19+f*8)*w+1.8*Math.sin(t*31-f*9)*w;
-const undercut=-7*smooth(f,.06,.28)*(1-smooth(f,.32,.62));
-const shoulder=5*smooth(f,.015,.09)*(1-smooth(f,.12,.24));
-const r=Math.max(.28,rr*taper+strata+erosion+fractures+undercut+shoulder);
-return new THREE.Vector3(Math.cos(t)*r+f*7,mix(height(Math.cos(t)*rr,Math.sin(t)*rr,1),-118,f)+w*fbm(Math.cos(t)*5+f*7,Math.sin(t)*5)*9,Math.sin(t)*r-f*9);}
+const L=104;
+// Geological masses: irregular rim, recessed fault shelves and converging roots.
+function cliffPoint(t,f){
+ const rr=radius(t),cx=Math.cos(t),cz=Math.sin(t),envelope=Math.sin(Math.PI*f);
+ const base=Math.pow(1-f,.77)*(1+.13*f);
+ const sector=noise(cx*3.6+4,cz*3.6-8),blocks=fbm(cx*6.1-2,cz*6.1+3);
+ const upper=6*Math.exp(-Math.pow((f-.075)/.046,2))*smooth(f,0,.035)*(1+.60*sector);
+ const recess=-9.3*Math.exp(-Math.pow((f-.195-.033*sector)/.071,2))*smooth(f,0,.065)*(1+.32*blocks);
+ const shelf=9.4*Math.exp(-Math.pow((f-.315-.07*blocks)/.080,2))*smooth(f,0,.13)*(1+.55*sector);
+ const fault=-5.1*Math.exp(-Math.pow((f-.48-.045*sector)/.066,2))*smooth(f,.12,.3)*(1-.48*blocks);
+ const primary=18*noise(cx*3.3+f*.8+12,cz*3.3-f*.8-2)*envelope;
+ const root=11*Math.pow(.5+.5*Math.cos(t*4+.55+f*.85),3)*Math.sin(Math.PI*Math.pow(f,.8));
+ const joint=1-Math.abs(noise(cx*12+f*1.8,cz*12-f*1.4));
+ const cracks=-5.6*Math.pow(joint,5)*envelope;
+ const coarse=5.8*fbm(cx*8+f*4,cz*8-f*2)*envelope;
+ const chips=1.6*noise(cx*35+f*15,cz*35-f*12)*envelope;
+ const mask=1-smooth(f,.82,1);
+ const rimOffset=(upper+recess+shelf+fault)*mask;
+ const outlet=biome==='mountain'?1-.90*Math.exp(-Math.pow(Math.atan2(cz,cx)/.095,2))*(1-smooth(f,.04,.30)):1;
+ const rad=Math.max(.28,rr*base+(rimOffset+Math.max(0,primary+root+coarse+chips))*outlet+Math.min(0,primary+root+coarse+chips)+cracks);
+ const shift=smooth(f,0,1),dy=(9.5*noise(cx*4+f*3,cz*4-f*2)+3*fbm(cx*11+f*5,cz*11))*envelope;
+ return new THREE.Vector3(cx*rad+shift*12,mix(height(cx*rr,cz*rr,1),-128,f)+dy,cz*rad-shift*11);
+}
 for(let j=0;j<=L;j++){let f=j/L;for(let i=0;i<=S;i++){let t=i/S*Math.PI*2;let {x,y,z}=cliffPoint(t,f);
 p.push(x,y,z);uv.push(i/S*32,f*15);let col=stone.clone().lerp(dark,clamp(.18+f*.54+noise(i%S*.17,f*23)*.24,0,1));col.lerp(soil,(1-smooth(f,0,.12))*.46);col.multiplyScalar(.90+.16*noise(i%S*.8,j*.61)+.045*Math.sin(f*72+t*2));c.push(col.r,col.g,col.b);
 }}
 for(let j=0;j<L;j++)for(let i=0;i<S;i++){let a=j*(S+1)+i,b=a+1,e=a+S+1,d=e+1;idx.push(a,b,e,b,d,e);}
-const tip=p.length/3;p.push(7,-118.4,-9);c.push(dark.r,dark.g,dark.b);uv.push(0,15);for(let i=0;i<S;i++)idx.push(L*(S+1)+i,L*(S+1)+i+1,tip);
+const tip=p.length/3;p.push(12,-128.4,-11);c.push(dark.r,dark.g,dark.b);uv.push(0,15);for(let i=0;i<S;i++)idx.push(L*(S+1)+i,L*(S+1)+i+1,tip);
 const cliff=makeMesh(p,c,uv,idx,rockMat,'Fractured_Cliffs');
 // Smooth the duplicate seam normals while keeping the terrain and cliff boundary separate.
 const norm=cliff.geometry.attributes.normal;for(let j=0;j<=L;j++){let a=j*(S+1),b=a+S;let n=new THREE.Vector3().fromBufferAttribute(norm,a).add(new THREE.Vector3().fromBufferAttribute(norm,b)).normalize();norm.setXYZ(a,n.x,n.y,n.z);norm.setXYZ(b,n.x,n.y,n.z);}norm.needsUpdate=true;
 
-function contextFor(x,z,isCliff){if(isCliff)return [0,0,1];const r=rel(x,z);let bank=0;if(biome==='mountain'&&x>streamStart-5)bank=1-smooth(Math.abs(z-streamZ(x))/streamWidth(x),.90,1.58);if(biome==='pond')bank=1-smooth(Math.abs(pondRadius(x,z)-1),.025,.17);const path=(1-smooth(pathDist(x,z),.55,2.25))*(1-smooth(r,.72,.89))*(biome==='mountain'?.55:1);return [bank,path,smooth(r,.83,1)];}
+function contextFor(x,z,isCliff){if(isCliff)return [0,0,1];const r=rel(x,z);let bank=0;if(biome==='mountain'&&x>streamStart-5)bank=1-smooth(Math.abs(z-streamZ(x))/streamWidth(x),.90,1.58);if(biome==='pond')bank=1-smooth(Math.abs(pondRadius(x,z)-1),.025,.17);const path=(1-smooth(pathDist(x,z),.55,2.25))*(1-smooth(r,.72,.89))*(biome==='mountain'?.55:1);return [bank,path,smooth(r,.78,1)];}
 const fallbackPalette={base:new THREE.Color(biome==='desert'?0xc5a371:0x758645),dirt:new THREE.Color(0x92734f),stone:new THREE.Color(0x99958a),cliff:new THREE.Color(0x70665a),snow:new THREE.Color(0xe2edf2)};
 function updateTerrainFallback(mesh,isCliff,initialize=false){const g=mesh.geometry,p=g.attributes.position,n=g.attributes.normal,c=g.attributes.color;let ctx=g.getAttribute('terrainContext');if(!ctx){ctx=new THREE.BufferAttribute(new Float32Array(p.count*3),3);g.setAttribute('terrainContext',ctx);initialize=true;}
  const col=new THREE.Color(),tmp=new THREE.Color();for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);if(initialize)ctx.setXYZ(i,...contextFor(x,z,isCliff));const bank=ctx.getX(i),path=ctx.getY(i),edge=ctx.getZ(i),v=fbm(x*.095,z*.095),m=terrainMasks(n.getY(i),y,bank,path,edge,v,isCliff);col.setRGB(0,0,0);for(const k of ['base','dirt','stone','cliff'])col.add(tmp.copy(fallbackPalette[k]).multiplyScalar(m[k]));col.lerp(fallbackPalette.snow,m.snow);col.multiplyScalar((.93+v*.13)*(1-.30*Math.max(terrainState.wet.value*.65,bank*.74*(1-terrainState.cold.value))));c.setXYZ(i,col.r,col.g,col.b);}ctx.needsUpdate=true;c.needsUpdate=true;}
@@ -282,17 +299,29 @@ const rg=new THREE.IcosahedronGeometry(1,2);const rp=rg.attributes.position;for(
  const ivyMat=new THREE.MeshStandardMaterial({color:0x496334,roughness:.94});
  const pendantMat=new THREE.MeshStandardMaterial({color:0x8caaa9,emissive:0x1b3739,emissiveIntensity:.35,roughness:.34,metalness:.16});
  const ivyPositions=[],pendants=[];
- for(let group=0;group<24;group++){const center=rand()*Math.PI*2;for(let strand=0;strand<3;strand++){
+ for(let group=0;group<30;group++){const center=rand()*Math.PI*2;if(biome==='mountain'&&Math.abs(Math.atan2(Math.sin(center),Math.cos(center)))<.15)continue;for(let strand=0;strand<2+group%3;strand++){
  const t=center+(strand-1)*.014,rr=radius(t),out=new THREE.Vector3(Math.cos(t),0,Math.sin(t)),side=new THREE.Vector3(-Math.sin(t),0,Math.cos(t));const anchor=cliffPoint(t,0),start=anchor.clone().addScaledVector(out,-.65);start.y=terrainHeight(start.x,start.z)-.08;
- const len=4+rand()*14;const pts=[start,anchor.clone().addScaledVector(out,.12)];for(let j=1;j<=12;j++){const u=j/12;const q=anchor.clone().addScaledVector(out,.45+Math.sin(u*Math.PI)*1.15).addScaledVector(side,Math.sin(u*6+strand)*.4*u);q.y-=len*u;const f=clamp(len*u/125,0,.3);const wall=cliffPoint(t,f);const wallR=wall.x*out.x+wall.z*out.z,qr=q.x*out.x+q.z*out.z;if(qr<wallR+.17)q.addScaledVector(out,wallR+.17-qr);pts.push(q);if(j%2===0&&rand()<.8)ivyPositions.push(q.clone().addScaledVector(side,(rand()-.5)*.48));}
+ const len=2.5+rand()*20;const pts=[start,anchor.clone().addScaledVector(out,.12)];for(let j=1;j<=12;j++){const u=j/12;const q=anchor.clone().addScaledVector(out,.45+Math.sin(u*Math.PI)*1.15).addScaledVector(side,Math.sin(u*6+strand)*.9*u);q.y-=len*u;const f=clamp(len*u/128,0,.3);const wall=cliffPoint(t,f);const wallR=wall.x*out.x+wall.z*out.z,qr=q.x*out.x+q.z*out.z;if(qr<wallR+.17)q.addScaledVector(out,wallR+.17-qr);pts.push(q);if(j%2===0&&rand()<.8)ivyPositions.push(q.clone().addScaledVector(side,(rand()-.5)*.48));}
  const vine=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),22,.045+rand()*.045,5,false),rootMat);vine.castShadow=true;hanging.add(vine);
- if(strand===1&&group%4===0)pendants.push(pts[pts.length-1].clone().add(new THREE.Vector3(0,-.45,0)));
+ if(strand===1&&group%7===0)pendants.push(pts[pts.length-1].clone().add(new THREE.Vector3(0,-.45,0)));
  }}
  const ivy=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),ivyMat,ivyPositions.length);ivyPositions.forEach((q,i)=>{dummy.position.copy(q);dummy.rotation.set(rand(),rand()*6,rand());dummy.scale.set(.15+rand()*.12,.29,.13);dummy.updateMatrix();ivy.setMatrixAt(i,dummy.matrix);});ivy.instanceMatrix.needsUpdate=true;hanging.add(ivy);
  for(const q of pendants){const jewel=new THREE.Mesh(new THREE.OctahedronGeometry(.45),pendantMat);jewel.position.copy(q);jewel.scale.set(.75,1.65,.75);jewel.rotation.y=rand()*6;hanging.add(jewel);const cap=new THREE.Mesh(new THREE.TorusGeometry(.25,.035,6,14),woodMat);cap.position.copy(q).add(new THREE.Vector3(0,.50,0));cap.rotation.x=Math.PI/2;hanging.add(cap);}
  $('woodland').onchange=()=>woodland.visible=$('woodland').checked&&biome!=='desert';
  $('hanging').onchange=()=>hanging.visible=$('hanging').checked;
 
+
+
+ // Fracture blocks follow the underlying cliff, with their centres partly buried in solid rock.
+ const rimDebris=new THREE.Group();rimDebris.name='Geological_Fracture_Details';scene.add(rimDebris);
+ const debrisGeo=new THREE.IcosahedronGeometry(1,2),dp=debrisGeo.attributes.position;
+ for(let i=0;i<dp.count;i++){const x=dp.getX(i),y=dp.getY(i),z=dp.getZ(i),k=1+.20*noise(x*5+y*2,z*5)+.10*noise(x*12,z*12+y*3);dp.setXYZ(i,x*k,y*k,z*k);}debrisGeo.computeVertexNormals();
+ const debrisMat=new THREE.MeshStandardMaterial({color:biome==='desert'?0xc3a17d:0xa19c90,map:terrainTextures.cliff,roughness:.94});
+ const blockData=[];
+ for(let i=0;i<112;i++){const t=rand()*Math.PI*2;if(biome==='mountain'&&Math.abs(Math.atan2(Math.sin(t),Math.cos(t)))<.13)continue;const f=i<64?.015+rand()*.09:.20+rand()*.58;const p=cliffPoint(t,f);const radial=new THREE.Vector3(Math.cos(t),0,Math.sin(t));const k=i<64?1.2+rand()*2.6:2.5+rand()*4.6;const yscale=i<64?.9+rand()*1.4:2.5+rand()*5.5;blockData.push({p:p.addScaledVector(radial,-k*.52),k,yscale,t});}
+ const blocksMesh=new THREE.InstancedMesh(debrisGeo,debrisMat,blockData.length);
+ blockData.forEach(({p,k,yscale,t},i)=>{dummy.position.copy(p);dummy.rotation.set((rand()-.5)*.65,t+(rand()-.5)*.45,(rand()-.5)*.65);dummy.scale.set(k,yscale,k*(.72+rand()*.5));dummy.updateMatrix();blocksMesh.setMatrixAt(i,dummy.matrix);blocksMesh.setColorAt(i,new THREE.Color().setScalar(.75+rand()*.30));});
+ blocksMesh.instanceMatrix.needsUpdate=true;blocksMesh.castShadow=blocksMesh.receiveShadow=true;rimDebris.add(blocksMesh);
 
 const waterGroup=new THREE.Group(),iceGroup=new THREE.Group();scene.add(waterGroup,iceGroup);
 const flowClock={value:0},flowWet={value:0},pondClock={value:0};
@@ -458,9 +487,9 @@ function tickProbe(t){const dt=Math.min(.045,Math.max(0,t-probeLast));probeLast=
 let composer=null,ao=null,cinematic=false;
 function configureHigh(on){cinematic=on;if(on&&!composer){try{composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));ao=new SSAOPass(scene,camera,innerWidth,innerHeight);ao.kernelRadius=12;ao.minDistance=.002;ao.maxDistance=.18;composer.addPass(ao);composer.addPass(new OutputPass());}catch(e){cinematic=false;console.warn('AO unavailable',e);$('error').textContent='AO unavailable; using direct renderer.';}}if(composer){composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(innerWidth,innerHeight);}}
 
-$('surface').onclick=()=>{if(playing)stopProbe();camera.position.set(12,terrainHeight(12,38)+3.2,38);controls.target.set(-30,terrainHeight(-30,0)+3.8,0);controls.update();};$('orbit').onclick=()=>{if(playing)stopProbe();overview();};
+$('surface').onclick=()=>{if(playing)stopProbe();camera.position.set(12,terrainHeight(12,38)+3.2,38);controls.target.set(-30,terrainHeight(-30,0)+3.8,0);controls.update();};$('orbit').onclick=()=>{if(playing)stopProbe();overview();};$('underside').onclick=()=>{if(playing)stopProbe();camera.position.set(152,-93,160);controls.target.set(0,-57,0);controls.update();};
 $('sun').oninput=updateSun;$('exp').oninput=()=>renderer.toneMappingExposure=+$('exp').value;$('wind').oninput=()=>windPower.value=+$('wind').value;
-function quality(){const q=$('quality').value;renderer.setPixelRatio(Math.min(devicePixelRatio,q==='high'?2:q==='medium'?1.5:1));const cap=Math.min(MAX,q==='low'?8000:q==='medium'?18000:MAX);grass.count=Math.min(cap,Math.round(MAX*+$('density').value/100));renderer.shadowMap.enabled=q!=='low';sprayMesh.visible=q!=='low';if(pondReflection){const n=q==='high'?1024:q==='medium'?768:384;pondReflection.getRenderTarget().setSize(n,n);}const sz=q==='high'?4096:q==='medium'?2048:1024;if(sun.shadow.mapSize.x!==sz){sun.shadow.mapSize.set(sz,sz);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}terrainState.detail.value=q==='high'?2:q==='medium'?1:0;configureHigh(q==='high');scene.traverse(o=>{if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];for(const m of mats)m.needsUpdate=true;}});}
+function quality(){const q=$('quality').value;renderer.setPixelRatio(Math.min(devicePixelRatio,q==='high'?2:q==='medium'?1.5:1));const cap=Math.min(MAX,q==='low'?8000:q==='medium'?18000:MAX);grass.count=Math.min(cap,Math.round(MAX*+$('density').value/100));renderer.shadowMap.enabled=q!=='low';sprayMesh.visible=q!=='low';if(pondReflection){const n=q==='high'?1024:q==='medium'?768:384;pondReflection.getRenderTarget().setSize(n,n);}const sz=q==='high'?4096:q==='medium'?2048:1024;if(sun.shadow.mapSize.x!==sz){sun.shadow.mapSize.set(sz,sz);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}terrainState.detail.value=q==='high'?2:q==='medium'?1:0;blocksMesh.count=q==='low'?Math.min(48,blockData.length):blockData.length;configureHigh(q==='high');scene.traverse(o=>{if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];for(const m of mats)m.needsUpdate=true;}});}
 $('density').oninput=()=>{grass.count=Math.min(MAX,$('quality').value==='low'?8000:$('quality').value==='medium'?18000:MAX,Math.round(MAX*+$('density').value/100));};$('quality').onchange=quality;renderer.toneMappingExposure=+$('exp').value;windPower.value=+$('wind').value;woodland.visible=$('woodland').checked&&biome!=='desert';hanging.visible=$('hanging').checked&&biome!=='desert';quality();
 $('export').onclick=async()=>{try{const portable=portableTerrain();let data;try{data=await new GLTFExporter().parseAsync(portable,{binary:true});}finally{portable.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}const url=URL.createObjectURL(new Blob([data],{type:'model/gltf-binary'}));const a=document.createElement('a');a.href=url;a.download='eclipse-island-terrain.glb';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}catch(e){$('error').textContent='Export failed: '+e.message;}};
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='h'&&!['INPUT','SELECT'].includes(document.activeElement.tagName))$('ui').hidden=!$('ui').hidden;});
