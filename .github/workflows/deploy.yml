@@ -38,7 +38,8 @@ jobs:
         run: |
           test -s index.html
           mkdir -p _site
-          cp index.html _site/
+          cp index.html island-lab.html _site/
+          test -s _site/island-lab.html
           release="_site/build/$GITHUB_SHA"
           mkdir -p "$release"
           for dir in assets src public; do
